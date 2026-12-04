@@ -1035,13 +1035,19 @@
             }
         }
 
-        function showSlideContainer(el, displayType = 'flex') {
+        function showSlideContainer(el, displayType = 'flex', animate = true) {
             if (!el) return;
+            const alreadyVisible = (el.style.display === displayType);
+            if (!animate && alreadyVisible) {
+                return;
+            }
             el.classList.remove('slide-fade-in', 'slide-3d-depth', 'slide-3d-flip');
             void el.offsetWidth;
             el.style.removeProperty('display');
             el.style.setProperty('display', displayType, 'important');
-            el.classList.add('slide-3d-depth');
+            if (animate) {
+                el.classList.add('slide-3d-depth');
+            }
         }
 
         function scheduleSlideNextTimer(item, defaultDuration = 15) {
@@ -1145,7 +1151,9 @@
             if (activeIdx >= 0 && activeIdx < state.playlist.length) {
                 const item = state.playlist[activeIdx];
 
-                hideAllSlideContainers();
+                if (hasItemChanged) {
+                    hideAllSlideContainers();
+                }
  
                 if (item.type === 'image') {
                     const safeUrl = item.filename ? `${prefixStr}/uploads/${encodeURI(item.filename)}` : '';
@@ -1155,7 +1163,7 @@
                         }
                     }
                     applySideInfoLayout(item, imgEl, safeUrl);
-                    showSlideContainer(imgEl, 'block');
+                    showSlideContainer(imgEl, 'block', hasItemChanged);
                     scheduleSlideNextTimer(item, 10);
                 } else if (item.type === 'video') {
                     if (imageTimer !== null) {
@@ -1189,7 +1197,7 @@
                         }
                     }
                     applySideInfoLayout(item, vidEl, mediaUrl);
-                    showSlideContainer(vidEl, 'block');
+                    showSlideContainer(vidEl, 'block', hasItemChanged);
  
                     // Audio volume sync
                     vidEl.volume = state.volume;
@@ -1228,7 +1236,7 @@
                         if (dateEl) dateEl.style.display = item.showDate !== false ? 'block' : 'none';
 
                         fetchTemps();
-                        showSlideContainer(liveInfoEl, 'flex');
+                        showSlideContainer(liveInfoEl, 'flex', hasItemChanged);
                     }
                     scheduleSlideNextTimer(item, 15);
                 } else if (item.type === 'coastal_weather') {
@@ -1264,7 +1272,7 @@
 
                         fetchTemps();
                         fetchSwakopmundWeather();
-                        showSlideContainer(coastalEl, 'flex');
+                        showSlideContainer(coastalEl, 'flex', hasItemChanged);
                     }
                     scheduleSlideNextTimer(item, 15);
                 } else if (item.type === 'temp') {
@@ -1295,7 +1303,7 @@
                         currentBoldFont = !!item.boldFont;
                     }
  
-                    showSlideContainer(tempEl, 'flex');
+                    showSlideContainer(tempEl, 'flex', hasItemChanged);
                     if (tempFetchInterval === null) {
                         fetchTemps();
                         // Fetch fresh temperatures every 10 seconds while this slide is active
@@ -1449,8 +1457,8 @@
                         arr.style.display = showArrows ? 'flex' : 'none';
                     });
  
-                    // Show Welcome Container
-                    showSlideContainer(welcomeEl, 'flex');
+                    // Show Welcome Container (no flicker if same slide is already on screen!)
+                    showSlideContainer(welcomeEl, 'flex', hasItemChanged);
                     scheduleSlideNextTimer(item, 15);
                 }
             } else {

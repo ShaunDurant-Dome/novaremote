@@ -288,14 +288,15 @@ function armScreenSlideTimer(sid) {
         delete screenSlideTimers[sid];
         if (screen.isPlaying && !screen.isBlackout && screen.playlist.length > 0) {
             const nextIdx = findNextActivePlaylistIndex(screen.playlist, screen.currentIndex, 1);
-            if (nextIdx !== -1) {
+            if (nextIdx !== -1 && nextIdx !== screen.currentIndex) {
                 screen.currentIndex = nextIdx;
                 console.log(`[SLIDE TIMER] Server advancing screen '${sid}' to index ${screen.currentIndex}`);
                 saveState();
                 broadcastScreenState(sid);
                 broadcastGlobalState();
-                armScreenSlideTimer(sid);
             }
+            // Silently re-arm even when only 1 slide is currently active (no flicker!)
+            armScreenSlideTimer(sid);
         }
     }, durationSec * 1000);
 }
@@ -1107,10 +1108,13 @@ wss.on('connection', (ws, req) => {
                         screen.lastNextTime = nowNext;
                         if (screen.playlist.length > 0) {
                             const nextActive = findNextActivePlaylistIndex(screen.playlist, screen.currentIndex, 1);
-                            screen.currentIndex = nextActive !== -1 ? nextActive : (screen.currentIndex + 1) % screen.playlist.length;
+                            const resolvedNext = nextActive !== -1 ? nextActive : (screen.currentIndex + 1) % screen.playlist.length;
+                            if (resolvedNext !== screen.currentIndex) {
+                                screen.currentIndex = resolvedNext;
+                                broadcastScreenState(sid);
+                                broadcastGlobalState();
+                            }
                         }
-                        broadcastScreenState(sid);
-                        broadcastGlobalState();
                         armScreenSlideTimer(sid);
                     }
                     break;
