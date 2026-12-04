@@ -50,23 +50,33 @@
 </head>
 <body>
     <div class="app-container">
-        <!-- Left Navigation Sidebar -->
+        <!-- Left Navigation Sidebar (Desktop Broadcast Rail / Mobile Bottom App Bar) -->
         <aside class="sidebar">
             <div class="sidebar-brand">
                 <img src="/logo_white.png" alt="The Dome" class="sidebar-logo">
                 <div>
                     <div class="sidebar-title">The Dome</div>
-                    <div class="sidebar-subtitle">Digital Signage</div>
+                    <div class="sidebar-subtitle">Broadcast Signage</div>
                 </div>
             </div>
 
+            <!-- Live Target Screen Switcher Cards (Desktop) -->
+            <div class="sidebar-section-label">Target Displays</div>
+            <div id="sidebarScreenCards" class="sidebar-screen-cards">
+                <!-- Populated dynamically with ON AIR / LIVE / READY screen cards -->
+            </div>
+
             <!-- Sidebar Navigation Tabs (Desktop Left Rail / Mobile Bottom App Bar) -->
+            <div class="sidebar-section-label" style="margin-top: 0.75rem;">Workspace</div>
             <nav class="sidebar-nav">
                 <button class="sidebar-btn active" id="btnTabControl" onclick="switchTab('control')">
-                    <span class="btn-icon">📺</span> <span class="nav-label-full">Control & Live View</span><span class="nav-label-short">Control</span>
+                    <span class="btn-icon">🎛️</span> <span class="nav-label-full">Control Room</span><span class="nav-label-short">Control</span>
                 </button>
                 <button class="sidebar-btn" id="btnTabPlaylist" onclick="switchTab('playlist')">
-                    <span class="btn-icon">📑</span> <span class="nav-label-full">Playlist & Templates</span><span class="nav-label-short">Playlist</span>
+                    <span class="btn-icon">📑</span> <span class="nav-label-full">Playlist &amp; Sponsors</span><span class="nav-label-short">Playlist</span>
+                </button>
+                <button class="sidebar-btn" id="btnTabSchedule" onclick="switchTab('schedule')">
+                    <span class="btn-icon">📅</span> <span class="nav-label-full">Event Scheduler</span><span class="nav-label-short">Schedule</span>
                 </button>
                 <button class="sidebar-btn" id="btnTabMedia" onclick="switchTab('media')">
                     <span class="btn-icon">📁</span> <span class="nav-label-full">Media Library</span><span class="nav-label-short">Media</span>
@@ -91,18 +101,36 @@
 
         <!-- Main Workspace Area -->
         <main class="main-workspace">
-            <!-- Top Header Bar -->
+            <!-- Top Studio Header Bar -->
             <header class="top-header">
                 <div class="top-header-info">
                     <div class="mobile-brand-badge">
-                        <img src="/logo_white.png" alt="The Dome" style="width: 32px; height: auto;">
+                        <img src="/logo_white.png" alt="The Dome" style="width: 30px; height: auto;">
                     </div>
-                    <div id="connectionStatus" class="status-badge">
+                    <div class="studio-header-brand">
+                        <div class="studio-broadcast-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
+                                <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
+                                <circle cx="12" cy="12" r="2" fill="currentColor"/>
+                                <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
+                                <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
+                                <path d="M12 14v7"/>
+                                <path d="M9.5 21h5"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="studio-main-title">THE DOME — BIG LED &amp; SIGNAGE</div>
+                            <div class="studio-main-subtitle">Live Broadcast &amp; Venue Display Controller</div>
+                        </div>
+                    </div>
+
+                    <div id="connectionStatus" class="status-badge" style="padding: 0.35rem 0.7rem; font-size: 0.78rem;">
                         <span class="status-dot"></span>
                         <span class="status-text">Connecting...</span>
                     </div>
 
-                    <!-- Active Screen Selector Pill -->
+                    <!-- Active Screen Selector Pill (quick dropdown + delete) -->
                     <div class="screen-selector-pill">
                         <span class="screen-selector-label">Screen:</span>
                         <select id="screenSelector" class="select-styled screen-selector-dropdown" onchange="switchScreen(this.value)">
@@ -112,70 +140,197 @@
                     </div>
                 </div>
 
+                <!-- Mobile Quick Screen Pills Bar -->
+                <div id="mobileScreenPillsBar" class="mobile-screen-pills-bar"></div>
+
                 <div class="top-header-actions">
-                    <button class="btn btn-secondary" onclick="sendAction('PREV')" title="Previous Slide">⏮ <span class="hide-xs">Prev</span></button>
-                    <button id="btnPlay" class="btn btn-primary" onclick="togglePlay()" title="Play / Pause">
+                    <div id="screensConnectedPill" class="screens-connected-pill">
+                        <span id="screensConnectedText">0 SCREENS CONNECTED</span>
+                        <span class="live-pulse-dot"></span>
+                        <span>LIVE</span>
+                    </div>
+                    <button class="btn btn-secondary" style="padding: 0.48rem 0.85rem; font-size: 0.82rem;" onclick="sendAction('PREV')" title="Previous Slide">⏮ <span class="hide-xs">Prev</span></button>
+                    <button id="btnPlay" class="btn btn-primary" style="padding: 0.48rem 0.95rem; font-size: 0.82rem;" onclick="togglePlay()" title="Play / Pause">
                         <span id="playIcon">▶</span> <span id="playText">Play</span>
                     </button>
-                    <button class="btn btn-secondary" onclick="sendAction('NEXT')" title="Next Slide">⏭ <span class="hide-xs">Next</span></button>
-                    <button class="btn btn-secondary" style="border-color: rgba(0,255,135,0.4); color: #00ff87;" onclick="launchPlayer()" title="Open Player in New Tab">🖥️ <span class="hide-xs">Open Player</span></button>
+                    <button class="btn btn-secondary" style="padding: 0.48rem 0.85rem; font-size: 0.82rem;" onclick="sendAction('NEXT')" title="Next Slide">⏭ <span class="hide-xs">Next</span></button>
+                    <button class="btn btn-secondary" style="padding: 0.48rem 0.85rem; font-size: 0.82rem; border-color: rgba(0,255,135,0.4); color: #00ff87;" onclick="launchPlayer()" title="Open Player in New Tab">🖥️ <span class="hide-xs">Open TV</span></button>
                 </div>
             </header>
 
-            <!-- Tab 1: Control & Live View -->
+            <!-- Tab 1: Broadcast Control Room -->
             <div id="tab-control" class="tab-content active">
-                <div class="dashboard-two-col">
-                    <!-- Control Panel Card -->
-                    <div class="panel">
-                        <div class="panel-header" style="flex-direction: column; align-items: flex-start; gap: 0.25rem;">
-                            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
-                                <h2 class="panel-title" id="controlPanelTitle">Screen Control</h2>
-                                <span id="playingItemName" style="font-size: 0.85rem; color: var(--primary); font-weight: 500;">No media playing</span>
+                <div class="control-room-grid">
+                    <!-- Center Column: Live Output Monitor + Synced Venue Music & Controls -->
+                    <div class="control-room-center">
+                        <!-- Live Output Monitor Card -->
+                        <div class="panel" id="livePreviewPanel" style="margin-bottom: 0;">
+                            <div class="panel-header" style="margin-bottom: 0.9rem; padding-bottom: 0.65rem;">
+                                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                                    <h2 class="panel-title" style="font-size: 1.05rem;">Live Output Monitor</h2>
+                                    <span id="controlPanelTitle" style="font-size: 0.82rem; color: var(--text-muted); font-weight: 600;">Big LED Screen</span>
+                                </div>
+                                <span id="monitorLiveBadge" class="screen-pill-badge onair">ON AIR</span>
                             </div>
-                            <div id="screenUrlDisplay" style="font-size: 0.72rem; color: var(--text-muted); font-family: monospace; word-break: break-all; margin-top: 0.25rem; background: rgba(0,0,0,0.25); padding: 0.35rem 0.5rem; border-radius: 6px; width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.03);">
-                                TV URL: <span id="tvScreenUrl" style="color: var(--primary); font-weight: bold;">loading...</span>
+
+                            <div class="screen-preview-container" style="position: relative; width: 100%; min-height: 90px; max-height: 390px; background: #000; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12);">
+                                <div class="blackout-overlay" id="previewBlackout">
+                                    DISPLAY BLACKOUT ACTIVE
+                                </div>
+                                <div class="preview-placeholder" id="previewPlaceholder">
+                                    <span>📺</span>
+                                    <span>No Active Playback</span>
+                                </div>
+                                
+                                <iframe id="screenPreviewIframe" class="screen-preview" style="display: none; border: none; width: 100%; height: 100%; border-radius: 12px; pointer-events: none;" src="about:blank" allow="autoplay"></iframe>
+
+                                <div class="ticker-preview-container" id="previewTicker">
+                                    <span class="ticker-preview-text" id="previewTickerText"></span>
+                                </div>
+                            </div>
+
+                            <!-- Monitor Action Bar: URL + Quick Edit Screen Text + Open TV + Reload -->
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; margin-top: 0.85rem;">
+                                <div id="screenUrlDisplay" style="font-size: 0.72rem; color: var(--text-muted); font-family: monospace; word-break: break-all;">
+                                    URL: <span id="tvScreenUrl" style="color: var(--primary); font-weight: 700;">loading...</span>
+                                </div>
+                                <div style="display: flex; flex-wrap: wrap; gap: 0.45rem;">
+                                    <button type="button" id="btnToggleInlineEditor" class="btn btn-secondary" style="padding: 0.4rem 0.75rem; font-size: 0.78rem; border-color: rgba(255,123,0,0.55); background: rgba(255,123,0,0.14); color: #ff9f43;" onclick="toggleInlineScreenEditor()">✏️ Edit Screen Text</button>
+                                    <button type="button" class="btn btn-secondary" style="padding: 0.4rem 0.75rem; font-size: 0.78rem;" onclick="launchPlayer()">🖥️ Open TV</button>
+                                    <button type="button" class="btn btn-secondary" style="padding: 0.4rem 0.75rem; font-size: 0.78rem; background: rgba(0,210,255,0.1); color: #38bdf8; border-color: rgba(56,189,248,0.3);" onclick="forceReloadScreen()">🔄 Reload</button>
+                                </div>
+                            </div>
+
+                            <!-- Collapsible Live Screen Text Editor Drawer -->
+                            <div id="inlineScreenEditor" class="inline-text-editor-box" style="display: none;">
+                                <div style="display: flex; align-items: center; justify-content: space-between;">
+                                    <span style="font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #ff9f43;">✏️ Live Screen Text Editor</span>
+                                    <button type="button" style="background: none; border: none; color: #94a3b8; font-size: 0.75rem; cursor: pointer;" onclick="toggleInlineScreenEditor()">✕ Close</button>
+                                </div>
+                                <div id="inlineScreenEditorBody"></div>
                             </div>
                         </div>
 
-                        <div class="control-bar" style="margin-top: 1.25rem;">
-                            <button class="btn btn-secondary" onclick="sendAction('PREV')">⏮ Prev</button>
-                            <button id="btnPlayCard" class="btn btn-primary" onclick="togglePlay()"><span id="playIcon2">▶</span> <span id="playText2">Play</span></button>
-                            <button class="btn btn-secondary" onclick="sendAction('NEXT')">⏭ Next</button>
-                            <button id="btnBlackout" class="btn btn-blackout" onclick="toggleBlackout()">⬛ Blackout</button>
-                        </div>
+                        <!-- Synced Venue Music & Controls Card -->
+                        <div class="panel" style="margin-bottom: 0;">
+                            <div class="panel-header" style="margin-bottom: 0.9rem; padding-bottom: 0.65rem;">
+                                <h2 class="panel-title" style="font-size: 1.05rem;">Synced Venue Music &amp; Controls</h2>
+                                <span id="controlSpotifyPill" style="font-size: 0.72rem; font-weight: 700; padding: 0.22rem 0.65rem; border-radius: 999px; background: rgba(255,255,255,0.05); color: var(--text-muted); border: 1px solid rgba(255,255,255,0.08);">🎵 Spotify</span>
+                            </div>
 
-                        <div class="volume-control" style="margin-top: 1.25rem;">
-                            <span style="font-size: 1.1rem;">🔊</span>
-                            <input id="volumeSlider" class="volume-slider" type="range" min="0" max="1" step="0.05" oninput="setVolume(this.value)">
-                            <span id="volumeVal" style="font-size: 0.85rem; color: var(--text-muted); width: 35px; text-align: right;">100%</span>
-                        </div>
+                            <div class="synced-controls-deck">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                                    <div style="min-width: 0;">
+                                        <div id="playingItemName" style="font-size: 0.92rem; font-weight: 700; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">No media playing</div>
+                                        <div id="controlSpotifyTrackLine" style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Manage Spotify account in Screen Settings</div>
+                                    </div>
+                                    <span id="volumeVal" style="font-size: 0.78rem; font-weight: 800; color: #ff9f43; background: rgba(255,123,0,0.14); padding: 0.2rem 0.5rem; border-radius: 6px; flex-shrink: 0;">100%</span>
+                                </div>
 
-                        <div style="display: flex; gap: 0.5rem; margin-top: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
-                            <button class="btn btn-secondary" style="flex: 1; padding: 0.5rem; font-size: 0.82rem; justify-content: center;" onclick="launchPlayer()">🖥️ Open TV Player Screen</button>
-                            <button class="btn btn-secondary" style="flex: 1; padding: 0.5rem; font-size: 0.82rem; justify-content: center; background: rgba(0,210,255,0.1); color: #00d2ff; border-color: rgba(0,210,255,0.2);" onclick="forceReloadScreen()">🔄 Reload TV Screen</button>
+                                <div class="synced-transport-row">
+                                    <div class="transport-btn-group">
+                                        <button class="btn-transport" onclick="sendAction('PREV')" title="Previous Slide">⏮</button>
+                                        <button id="btnPlayCard" class="btn-transport primary-play" onclick="togglePlay()" title="Play / Pause"><span id="playIcon2">▶</span><span id="playText2" style="display:none;">Play</span></button>
+                                        <button class="btn-transport" onclick="sendAction('NEXT')" title="Next Slide">⏭</button>
+                                    </div>
+
+                                    <div style="flex: 1; min-width: 130px; display: flex; align-items: center; gap: 0.65rem;">
+                                        <span style="font-size: 1rem;">🔊</span>
+                                        <input id="volumeSlider" class="volume-slider" type="range" min="0" max="1" step="0.05" oninput="setVolume(this.value)">
+                                    </div>
+
+                                    <button id="btnBlackout" class="btn btn-blackout" style="padding: 0.55rem 0.95rem; font-size: 0.8rem;" onclick="toggleBlackout()">⬛ Blackout Screen</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Live Preview Monitor Card -->
-                    <div class="panel" id="livePreviewPanel">
-                        <div class="panel-header">
-                            <h2 class="panel-title">Live Preview Monitor</h2>
+                    <!-- Right Column: Quick Scene & Sponsor Triggers -->
+                    <div class="panel" style="margin-bottom: 0;">
+                        <div class="panel-header" style="margin-bottom: 0.9rem; padding-bottom: 0.65rem;">
+                            <h2 class="panel-title" style="font-size: 1.02rem;">Quick Scene &amp; Sponsor Triggers</h2>
                         </div>
-                        
-                        <div class="screen-preview-container" style="position: relative; width: 100%; min-height: 90px; max-height: 360px; background: #000; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
-                            <div class="blackout-overlay" id="previewBlackout">
-                                DISPLAY BLACKOUT ACTIVE
-                            </div>
-                            <div class="preview-placeholder" id="previewPlaceholder">
-                                <span>📺</span>
-                                <span>No Active Playback</span>
-                            </div>
-                            
-                            <iframe id="screenPreviewIframe" class="screen-preview" style="display: none; border: none; width: 100%; height: 100%; border-radius: 12px; pointer-events: none;" src="about:blank" allow="autoplay"></iframe>
 
-                            <div class="ticker-preview-container" id="previewTicker">
-                                <span class="ticker-preview-text" id="previewTickerText"></span>
+                        <div id="quickTriggersList" class="quick-trigger-list">
+                            <!-- Populated dynamically from state.savedPlaylists -->
+                        </div>
+
+                        <div style="margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 0.5rem;">
+                            <button type="button" class="btn btn-secondary" style="width: 100%; justify-content: center; padding: 0.52rem; font-size: 0.78rem; border-style: dashed;" onclick="quickSaveTriggerPrompt()">+ Save Current Layout as Trigger</button>
+                            <button type="button" class="btn btn-secondary" style="width: 100%; justify-content: center; padding: 0.52rem; font-size: 0.78rem; border-color: rgba(56,189,248,0.35); color: #38bdf8; background: rgba(56,189,248,0.08);" onclick="switchTab('schedule')">📅 Schedule Event Takeover</button>
+                        </div>
+
+                        <!-- Upcoming Scheduled Events Mini-Preview -->
+                        <div id="miniUpcomingSchedule" style="margin-top: 0.9rem; display: none;">
+                            <div style="font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #38bdf8; margin-bottom: 0.4rem;">Upcoming Scheduled Events</div>
+                            <div id="miniUpcomingScheduleBody" style="display: flex; flex-direction: column; gap: 0.4rem;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: Event Scene Scheduler (Idea 1) -->
+            <div id="tab-schedule" class="tab-content">
+                <div class="dashboard-two-col">
+                    <!-- Create Scheduled Event Form -->
+                    <div class="panel" style="margin-bottom: 0;">
+                        <div class="panel-header">
+                            <div>
+                                <h2 class="panel-title">📅 Schedule Event Takeover</h2>
+                                <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.2rem;">Automatically switch a screen to a Saved Layout at a set time, and stop/blackout or revert automatically when it ends (Windhoek time).</p>
                             </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="evTitle">Event Title</label>
+                            <input type="text" id="evTitle" class="input-text" placeholder="e.g. Tonight's Corporate Gala">
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label" for="evTargetScreen">Target Screen</label>
+                                <select id="evTargetScreen" class="select-styled" style="width: 100%; height: 44px;"></select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="evPlaylistName">Scene / Saved Layout to Play</label>
+                                <select id="evPlaylistName" class="select-styled" style="width: 100%; height: 44px;"></select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label" for="evStartDateTime">Start Date &amp; Time</label>
+                                <input type="datetime-local" id="evStartDateTime" class="input-text">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="evEndDateTime">End Date &amp; Time (Optional)</label>
+                                <input type="datetime-local" id="evEndDateTime" class="input-text">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="evEndAction">What happens when End Time arrives?</label>
+                            <select id="evEndAction" class="select-styled" style="width: 100%; height: 44px;">
+                                <option value="blackout">⬛ Blackout Screen &amp; Stop Adverts (Sleep)</option>
+                                <option value="revert">🔁 Revert to Previous Playlist Automatically</option>
+                                <option value="stay">▶ Keep Playing (No End Change)</option>
+                            </select>
+                            <small style="display: block; margin-top: 0.4rem; color: var(--text-muted); font-size: 0.74rem;">
+                                💡 Active scheduled events automatically override your weekly Blackout Schedule until the event's End Time arrives!
+                            </small>
+                        </div>
+
+                        <button type="button" class="btn btn-primary" style="width: 100%; justify-content: center;" onclick="submitScheduledEvent()">📅 Save Scheduled Event</button>
+                    </div>
+
+                    <!-- Upcoming & Active Events Timeline -->
+                    <div class="panel" style="margin-bottom: 0;">
+                        <div class="panel-header">
+                            <h2 class="panel-title">Scheduled Events Queue</h2>
+                            <span id="schedEventCount" class="status-badge" style="padding: 0.3rem 0.7rem; font-size: 0.75rem;">0 events</span>
+                        </div>
+                        <div id="scheduledEventsList" style="display: flex; flex-direction: column; gap: 0.7rem;">
+                            <!-- Populated dynamically -->
                         </div>
                     </div>
                 </div>
@@ -907,6 +1062,218 @@
             sendAction('TOGGLE_SIDE_INFO', { id, showSideInfo });
         }
 
+        const openItemScheduleIds = new Set();
+        function toggleItemSchedDrawer(id, event) {
+            if (event) event.stopPropagation();
+            if (openItemScheduleIds.has(id)) openItemScheduleIds.delete(id);
+            else openItemScheduleIds.add(id);
+            if (globalState) renderScreenControls(globalState, currentActiveScreens);
+        }
+
+        function updateItemSchedule(id, scheduleStart, scheduleEnd) {
+            sendAction('UPDATE_ITEM_SCHEDULE', { id, scheduleStart: scheduleStart || '', scheduleEnd: scheduleEnd || '' });
+        }
+
+        function goLiveLayout(name) {
+            fetch(`${prefixStr}/api/playlists/load/${encodeURIComponent(name)}?screenId=${activeScreenId}&autoPlay=1`, { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        loadedPlaylistNames[activeScreenId] = name;
+                        const activeTitle = document.getElementById('activePlaylistTitle');
+                        if (activeTitle) activeTitle.innerText = `Active Playlist: ${name}`;
+                    }
+                })
+                .catch(err => console.error(err));
+        }
+
+        function quickSaveTriggerPrompt() {
+            const name = prompt('Enter a name for this Quick Scene Trigger (Saved Layout):');
+            if (!name || !name.trim()) return;
+            const cleanName = name.trim();
+            fetch(`${prefixStr}/api/playlists/save`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: cleanName, screenId: activeScreenId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    loadedPlaylistNames[activeScreenId] = cleanName;
+                }
+            })
+            .catch(err => console.error(err));
+        }
+
+        function openSchedulerForLayout(playlistName) {
+            switchTab('schedule');
+            setTimeout(() => {
+                const plSel = document.getElementById('evPlaylistName');
+                const scSel = document.getElementById('evTargetScreen');
+                const titleIn = document.getElementById('evTitle');
+                if (scSel) scSel.value = activeScreenId;
+                if (plSel) plSel.value = playlistName;
+                if (titleIn && !titleIn.value) titleIn.value = playlistName;
+                prefillDefaultEventTimes();
+            }, 60);
+        }
+
+        function getWindhoekNowLocalInput(offsetHours = 0) {
+            const d = new Date(Date.now() + offsetHours * 3600000);
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Africa/Windhoek',
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', hour12: false
+            }).formatToParts(d);
+            const m = {};
+            parts.forEach(p => m[p.type] = p.value);
+            let hr = m.hour === '24' ? '00' : m.hour;
+            return `${m.year}-${m.month}-${m.day}T${hr}:${m.minute}`;
+        }
+
+        function prefillDefaultEventTimes() {
+            const startEl = document.getElementById('evStartDateTime');
+            const endEl = document.getElementById('evEndDateTime');
+            if (startEl && !startEl.value) startEl.value = getWindhoekNowLocalInput(1);
+            if (endEl && !endEl.value) endEl.value = getWindhoekNowLocalInput(5);
+        }
+
+        function submitScheduledEvent() {
+            const title = (document.getElementById('evTitle').value || '').trim();
+            const targetScreenId = document.getElementById('evTargetScreen').value;
+            const playlistName = document.getElementById('evPlaylistName').value;
+            const startDateTime = document.getElementById('evStartDateTime').value;
+            const endDateTime = document.getElementById('evEndDateTime').value;
+            const endAction = document.getElementById('evEndAction').value;
+
+            if (!playlistName) {
+                alert('Please select a Saved Layout (or Schedule Blackout) to trigger. Save your event playlist first if it is not listed yet.');
+                return;
+            }
+            if (!startDateTime) {
+                alert('Please choose a Start Date & Time.');
+                return;
+            }
+            if (endDateTime && endDateTime <= startDateTime) {
+                alert('End Date & Time must be after Start Date & Time.');
+                return;
+            }
+
+            sendAction('ADD_SCHEDULED_EVENT', {
+                title: title || (playlistName === '__BLACKOUT__' ? 'Scheduled Blackout' : playlistName),
+                targetScreenId,
+                playlistName,
+                startDateTime,
+                endDateTime,
+                endAction
+            });
+
+            document.getElementById('evTitle').value = '';
+        }
+
+        function deleteScheduledEvent(id) {
+            if (confirm('Remove this scheduled event?')) {
+                sendAction('DELETE_SCHEDULED_EVENT', { id });
+            }
+        }
+
+        let isInlineEditorOpen = false;
+        function toggleInlineScreenEditor() {
+            isInlineEditorOpen = !isInlineEditorOpen;
+            const box = document.getElementById('inlineScreenEditor');
+            if (box) box.style.display = isInlineEditorOpen ? 'block' : 'none';
+            if (isInlineEditorOpen) renderInlineScreenEditor(true);
+        }
+
+        function updateWelcomeField(id, patch) {
+            if (!globalState || !globalState.screens[activeScreenId]) return;
+            const item = globalState.screens[activeScreenId].playlist.find(p => p.id === id);
+            if (!item) return;
+            Object.assign(item, patch);
+            sendAction('UPDATE_WELCOME_SETTINGS', { id, ...patch });
+        }
+
+        function renderInlineScreenEditor(forceRebuild = false) {
+            const body = document.getElementById('inlineScreenEditorBody');
+            if (!body || !isInlineEditorOpen || !globalState) return;
+            if (!forceRebuild && body.contains(document.activeElement)) return;
+
+            const screen = globalState.screens[activeScreenId];
+            if (!screen || !screen.playlist || screen.playlist.length === 0) {
+                body.innerHTML = `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.5rem;">No slides in this screen's playlist yet. Go to <strong>Playlist &amp; Sponsors</strong> to add a Welcome Sign or media.</div>`;
+                return;
+            }
+            const activeIdx = (screen.currentIndex >= 0 && screen.currentIndex < screen.playlist.length) ? screen.currentIndex : 0;
+            const item = screen.playlist[activeIdx];
+
+            if (item && item.type === 'welcome') {
+                const esc = (s) => String(s || '').replace(/"/g, '&quot;');
+                body.innerHTML = `
+                    <div class="inline-editor-grid">
+                        <div class="inline-editor-field">
+                            <label>Top Eyebrow Line</label>
+                            <input type="text" value="${esc(item.topEyebrow !== undefined ? item.topEyebrow : '')}" placeholder="e.g. WELCOME TO" onchange="updateWelcomeField('${item.id}', { topEyebrow: this.value })">
+                        </div>
+                        <div class="inline-editor-field">
+                            <label>Main Hero Title</label>
+                            <input type="text" value="${esc(item.title || 'THE DOME')}" onchange="updateWelcomeField('${item.id}', { title: this.value })">
+                        </div>
+                        <div class="inline-editor-field">
+                            <label>Event / Subtitle</label>
+                            <input type="text" value="${esc(item.subtitle || '')}" onchange="updateWelcomeField('${item.id}', { subtitle: this.value })">
+                        </div>
+                        <div class="inline-editor-field">
+                            <label>Room / Floor (Optional)</label>
+                            <input type="text" value="${esc(item.room || '')}" placeholder="e.g. SWAKOP ROOM 4TH FLOOR" onchange="updateWelcomeField('${item.id}', { room: this.value })">
+                        </div>
+                        <div class="inline-editor-field">
+                            <label>Left Direction</label>
+                            <input type="text" value="${esc(item.leftDir || '')}" placeholder="e.g. LIFT NORTH" onchange="updateWelcomeField('${item.id}', { leftDir: this.value })">
+                        </div>
+                        <div class="inline-editor-field">
+                            <label>Right Direction</label>
+                            <input type="text" value="${esc(item.rightDir || '')}" placeholder="e.g. LIFT SOUTH" onchange="updateWelcomeField('${item.id}', { rightDir: this.value })">
+                        </div>
+                        <div class="inline-editor-field" style="grid-column: 1 / -1;">
+                            <label>Welcome Design Theme</label>
+                            <select onchange="updateWelcomeField('${item.id}', { bgTheme: this.value })">
+                                <option value="gala-gold" ${item.bgTheme === 'gala-gold' ? 'selected' : ''}>✨ Executive Gala (Gold Beams)</option>
+                                <option value="gala-orange" ${item.bgTheme === 'gala-orange' ? 'selected' : ''}>🔥 Dome Signature (Orange Beams)</option>
+                                <option value="gala-obsidian" ${item.bgTheme === 'gala-obsidian' ? 'selected' : ''}>💎 Modern Obsidian (Cyan + Orange)</option>
+                                <option value="navy" ${item.bgTheme === 'navy' ? 'selected' : ''}>Classic Navy Blue</option>
+                                <option value="blue" ${item.bgTheme === 'blue' ? 'selected' : ''}>Classic Blue</option>
+                                <option value="dark" ${item.bgTheme === 'dark' ? 'selected' : ''}>Charcoal Dark</option>
+                                <option value="gold" ${item.bgTheme === 'gold' ? 'selected' : ''}>Legacy Gold Accent</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:0.85rem; margin-top:0.65rem; font-size:0.75rem; color:#cbd5e1;">
+                        <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+                            <input type="checkbox" ${item.showDomeLogo !== false ? 'checked' : ''} onchange="updateWelcomeField('${item.id}', { showDomeLogo: this.checked })"> Dome Logo
+                        </label>
+                        <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+                            <input type="checkbox" ${item.showConfLogo !== false ? 'checked' : ''} onchange="updateWelcomeField('${item.id}', { showConfLogo: this.checked })"> Conf Logo
+                        </label>
+                        <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+                            <input type="checkbox" ${item.showArrows !== false ? 'checked' : ''} onchange="updateWelcomeField('${item.id}', { showArrows: this.checked })"> Direction Arrows
+                        </label>
+                    </div>
+                `;
+            } else {
+                body.innerHTML = `
+                    <div style="margin-top:0.55rem; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.5rem;">
+                        <span style="font-size:0.78rem; color:var(--text-muted);">
+                            Currently showing <strong>${item ? item.name : 'Media'}</strong> (${item ? item.type : ''}). Add or select a Welcome Sign slide to edit screen text live.
+                        </span>
+                        <div style="display:flex; gap:0.4rem;">
+                            <button type="button" class="btn btn-primary" style="padding:0.38rem 0.7rem; font-size:0.74rem;" onclick="addWelcomeSlide()">✨ + Add Welcome Sign</button>
+                            <button type="button" class="btn btn-secondary" style="padding:0.38rem 0.7rem; font-size:0.74rem;" onclick="switchTab('playlist')">📑 Open Playlist</button>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
         // Media Library controls
         function addLibraryItemToPlaylist(libraryId) {
             sendAction('ADD_LIBRARY_ITEM_TO_PLAYLIST', { libraryId });
@@ -1044,19 +1411,77 @@
                 activeScreenId = keys.includes('default') ? 'default' : (keys[0] || 'default');
             }
 
-            // 1. Populate Screen Selector Dropdown
+            // 1. Populate Screen Selector Dropdown, Left Rail Live Screen Cards, Mobile Screen Pills & Live Counter
             const screenSelector = document.getElementById('screenSelector');
             screenSelector.innerHTML = '';
-            
+            const sidebarCards = document.getElementById('sidebarScreenCards');
+            if (sidebarCards) sidebarCards.innerHTML = '';
+            const mobilePills = document.getElementById('mobileScreenPillsBar');
+            if (mobilePills) mobilePills.innerHTML = '';
+
+            let connectedCount = 0;
             for (let sid in state.screens) {
                 if (sid === 'admin') continue;
+                const sc = state.screens[sid];
+                const isConnected = activeScreens.includes(sid);
+                if (isConnected) connectedCount++;
+
                 const option = document.createElement('option');
                 option.value = sid;
-                const isActive = activeScreens.includes(sid);
-                option.innerText = (isActive ? '🟢 ' : '🔴 ') + state.screens[sid].name;
+                option.innerText = (isConnected ? '🟢 ' : '🔴 ') + sc.name;
                 screenSelector.appendChild(option);
+
+                // Desktop Left Rail Screen Card
+                if (sidebarCards) {
+                    const isSelected = sid === activeScreenId;
+                    let badgeText = 'READY';
+                    let badgeCls = 'ready';
+                    let activeCardCls = 'active-ready';
+
+                    if (sc.isBlackout) {
+                        badgeText = 'SLEEP';
+                        badgeCls = 'blackout';
+                        activeCardCls = 'active-ready';
+                    } else if (isConnected && sc.isPlaying) {
+                        badgeText = sid === 'default' ? 'ON AIR' : 'LIVE';
+                        badgeCls = sid === 'default' ? 'onair' : 'live';
+                        activeCardCls = sid === 'default' ? 'active-onair' : 'active-live';
+                    } else if (isConnected) {
+                        badgeText = 'LIVE';
+                        badgeCls = 'live';
+                        activeCardCls = 'active-live';
+                    }
+
+                    const cardBtn = document.createElement('button');
+                    cardBtn.type = 'button';
+                    cardBtn.className = `screen-rail-card ${isSelected ? activeCardCls : ''}`;
+                    cardBtn.onclick = () => switchScreen(sid);
+                    cardBtn.innerHTML = `
+                        <div style="min-width:0; flex:1;">
+                            <div class="screen-rail-name">${sc.name}</div>
+                            <div class="screen-rail-res">${sc.width || (sid === 'default' ? 960 : 1920)}×${sc.height || (sid === 'default' ? 192 : 1080)}</div>
+                        </div>
+                        <span class="screen-pill-badge ${badgeCls}">${badgeText}</span>
+                    `;
+                    sidebarCards.appendChild(cardBtn);
+                }
+
+                // Mobile Screen Pill
+                if (mobilePills) {
+                    const pill = document.createElement('button');
+                    pill.type = 'button';
+                    pill.className = `mobile-screen-pill ${sid === activeScreenId ? 'active' : ''}`;
+                    pill.onclick = () => switchScreen(sid);
+                    pill.innerText = (isConnected ? '🟢 ' : '⚪ ') + sc.name;
+                    mobilePills.appendChild(pill);
+                }
             }
             screenSelector.value = activeScreenId;
+
+            const connText = document.getElementById('screensConnectedText');
+            if (connText) {
+                connText.innerText = `${connectedCount} SCREEN${connectedCount === 1 ? '' : 'S'} CONNECTED`;
+            }
 
             // 2. Render Media Library (Pane 1)
             const libraryContainer = document.getElementById('libraryItems');
@@ -1100,25 +1525,150 @@
                 libraryContainer.innerHTML = `<div style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 2rem 0;">Library is empty.<br>Upload media files above.</div>`;
             }
 
-            // 3. Render Saved Playlists list
+            // 3. Render Saved Playlists list + Control Room Quick Scene Triggers + Event Scheduler UI
             const savedPlaylistsList = document.getElementById('savedPlaylistsList');
             savedPlaylistsList.innerHTML = '';
+            const quickTriggersList = document.getElementById('quickTriggersList');
+            if (quickTriggersList) quickTriggersList.innerHTML = '';
+            const activeLayoutNow = (state.screens[activeScreenId] && state.screens[activeScreenId].activeLayoutName) || loadedPlaylistNames[activeScreenId] || '';
             
             if (state.savedPlaylists && state.savedPlaylists.length > 0) {
                 state.savedPlaylists.forEach(p => {
+                    const safeName = p.name.replace(/'/g, "\\'");
                     const row = document.createElement('div');
                     row.className = 'saved-playlist-row';
                     row.innerHTML = `
                         <span class="saved-playlist-name">${p.name}</span>
                         <div class="saved-playlist-actions">
-                            <button class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; border-color: rgba(255,255,255,0.08);" onclick="loadPlaylist('${p.name}')">Load</button>
-                            <button class="btn btn-danger" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; background:rgba(255,56,56,0.1);" onclick="deletePlaylist('${p.name}', event)">Delete</button>
+                            <button class="btn btn-primary" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;" onclick="goLiveLayout('${safeName}')">GO LIVE</button>
+                            <button class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; border-color: rgba(255,255,255,0.08);" onclick="loadPlaylist('${safeName}')">Load</button>
+                            <button class="btn btn-danger" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; background:rgba(255,56,56,0.1);" onclick="deletePlaylist('${safeName}', event)">Delete</button>
                         </div>
                     `;
                     savedPlaylistsList.appendChild(row);
+
+                    if (quickTriggersList) {
+                        const isLiveNow = activeLayoutNow && activeLayoutNow.toLowerCase() === p.name.toLowerCase() && state.screens[activeScreenId] && state.screens[activeScreenId].isPlaying && !state.screens[activeScreenId].isBlackout;
+                        const tRow = document.createElement('div');
+                        tRow.className = 'quick-trigger-row';
+                        tRow.innerHTML = `
+                            <span class="quick-trigger-name" title="${p.name}">${p.name}</span>
+                            <div class="quick-trigger-actions">
+                                <button type="button" class="btn-sched-mini" onclick="openSchedulerForLayout('${safeName}')" title="Schedule this scene">📅</button>
+                                <button type="button" class="btn-go-live ${isLiveNow ? 'is-live' : ''}" onclick="goLiveLayout('${safeName}')">${isLiveNow ? '● LIVE' : 'GO LIVE'}</button>
+                            </div>
+                        `;
+                        quickTriggersList.appendChild(tRow);
+                    }
                 });
             } else {
                 savedPlaylistsList.innerHTML = `<div style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 1rem 0;">No saved layouts.</div>`;
+                if (quickTriggersList) {
+                    quickTriggersList.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:0.78rem; padding:1rem 0.5rem; line-height:1.45;">No saved scenes yet.<br>Click <strong>+ Save Current Layout as Trigger</strong> below to create one-tap GO LIVE triggers!</div>`;
+                }
+            }
+
+            // Populate Event Scheduler Dropdowns & Queue (Idea 1)
+            const evTargetSel = document.getElementById('evTargetScreen');
+            if (evTargetSel && document.activeElement !== evTargetSel) {
+                const prevVal = evTargetSel.value;
+                evTargetSel.innerHTML = `<option value="all">🌐 All Connected Screens</option>`;
+                for (let sid in state.screens) {
+                    if (sid === 'admin') continue;
+                    const opt = document.createElement('option');
+                    opt.value = sid;
+                    opt.innerText = state.screens[sid].name;
+                    evTargetSel.appendChild(opt);
+                }
+                evTargetSel.value = prevVal || activeScreenId;
+            }
+
+            const evPlSel = document.getElementById('evPlaylistName');
+            const evEndSel = document.getElementById('evEndAction');
+            if (evPlSel && document.activeElement !== evPlSel) {
+                const prevPl = evPlSel.value;
+                evPlSel.innerHTML = `<option value="">-- Select Saved Layout --</option>`;
+                (state.savedPlaylists || []).forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.name;
+                    opt.innerText = '🎬 ' + p.name;
+                    evPlSel.appendChild(opt);
+                });
+                const boOpt = document.createElement('option');
+                boOpt.value = '__BLACKOUT__';
+                boOpt.innerText = '⬛ Scheduled Screen Blackout (Sleep)';
+                evPlSel.appendChild(boOpt);
+                if (prevPl) evPlSel.value = prevPl;
+            }
+            if (evEndSel && document.activeElement !== evEndSel) {
+                const prevEnd = evEndSel.value || 'blackout';
+                evEndSel.innerHTML = `
+                    <option value="blackout">⬛ Blackout Screen &amp; Stop Adverts (Sleep)</option>
+                    <option value="revert">🔁 Revert to Previous Playlist Automatically</option>
+                    <option value="stay">▶ Keep Playing (No End Change)</option>
+                `;
+                (state.savedPlaylists || []).forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = 'playlist:' + p.name;
+                    opt.innerText = '📑 Switch to Layout: ' + p.name;
+                    evEndSel.appendChild(opt);
+                });
+                evEndSel.value = prevEnd;
+            }
+            prefillDefaultEventTimes();
+
+            const eventsListEl = document.getElementById('scheduledEventsList');
+            const evCountEl = document.getElementById('schedEventCount');
+            const miniUpcoming = document.getElementById('miniUpcomingSchedule');
+            const miniUpcomingBody = document.getElementById('miniUpcomingScheduleBody');
+            const events = Array.isArray(state.scheduledEvents) ? state.scheduledEvents : [];
+            if (evCountEl) evCountEl.innerText = `${events.length} event${events.length === 1 ? '' : 's'}`;
+
+            if (eventsListEl) {
+                if (events.length === 0) {
+                    eventsListEl.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:0.84rem; padding:2rem 1rem;">No scheduled events yet.<br>Schedule an evening event on the left to automatically switch scenes and shut off adverts at night!</div>`;
+                } else {
+                    eventsListEl.innerHTML = events.map(ev => {
+                        const targetLabel = ev.screenId === 'all' ? 'All Screens' : (state.screens[ev.screenId] ? state.screens[ev.screenId].name : ev.screenId);
+                        const endActLabel = ev.endAction === 'blackout' ? '⬛ Blackout Screen' : (ev.endAction === 'revert' ? '🔁 Revert Previous' : (ev.endAction === 'stay' ? '▶ Keep Playing' : (ev.endAction || '').replace('playlist:', '📑 ')));
+                        const fmtDT = (s) => s ? s.replace('T', ' ') : '—';
+                        return `
+                            <div class="sched-event-card status-${ev.status || 'scheduled'}">
+                                <div style="min-width:0; flex:1;">
+                                    <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                                        <strong style="font-size:0.9rem; color:#ffffff;">${ev.title}</strong>
+                                        <span class="sched-badge ${ev.status || 'scheduled'}">${ev.status === 'active' ? '● ON AIR' : (ev.status || 'scheduled')}</span>
+                                    </div>
+                                    <div style="font-size:0.75rem; color:#94a3b8; margin-top:0.3rem;">
+                                        📺 <strong style="color:#e2e8f0;">${targetLabel}</strong> &bull; 🎬 <strong style="color:#ff9f43;">${ev.playlistName === '__BLACKOUT__' ? 'Blackout' : ev.playlistName}</strong>
+                                    </div>
+                                    <div style="font-size:0.74rem; color:#cbd5e1; margin-top:0.2rem;">
+                                        🕒 Start: <strong>${fmtDT(ev.startDateTime)}</strong> ${ev.endDateTime ? `→ End: <strong>${fmtDT(ev.endDateTime)}</strong> (${endActLabel})` : '(No End Time)'}
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-danger" style="padding:0.35rem 0.65rem; font-size:0.75rem;" onclick="deleteScheduledEvent('${ev.id}')">🗑 Cancel</button>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            if (miniUpcoming && miniUpcomingBody) {
+                const pendingOrActive = events.filter(ev => ev.status !== 'completed').slice(0, 3);
+                if (pendingOrActive.length > 0) {
+                    miniUpcoming.style.display = 'block';
+                    miniUpcomingBody.innerHTML = pendingOrActive.map(ev => `
+                        <div style="font-size:0.72rem; padding:0.45rem 0.6rem; border-radius:8px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.22); color:#e2e8f0;">
+                            <div style="display:flex; justify-content:space-between; gap:0.35rem;">
+                                <strong style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${ev.title}</strong>
+                                <span style="color:${ev.status === 'active' ? '#ff8c1a' : '#38bdf8'}; font-weight:800; flex-shrink:0;">${ev.status === 'active' ? 'ACTIVE' : (ev.startDateTime || '').slice(11, 16)}</span>
+                            </div>
+                            <div style="font-size:0.68rem; color:#94a3b8; margin-top:2px;">${(ev.startDateTime || '').replace('T', ' ')} ${ev.endDateTime ? '→ ' + ev.endDateTime.slice(11, 16) : ''}</div>
+                        </div>
+                    `).join('');
+                } else {
+                    miniUpcoming.style.display = 'none';
+                }
             }
 
             // 4. Update Screen coordinates / Global Configs
@@ -1150,7 +1700,23 @@
             }
 
             const isActive = activeScreens.includes(activeScreenId);
-            document.getElementById('controlPanelTitle').innerHTML = `${screen.name} Control <span style="font-size: 0.8rem; padding: 0.2rem 0.5rem; border-radius: 4px; margin-left: 0.5rem; background: ${isActive ? 'rgba(0, 255, 135, 0.15)' : 'rgba(255, 75, 75, 0.15)'}; color: ${isActive ? '#00ff87' : '#ff4b4b'}">${isActive ? '🟢 Connected' : '🔴 Offline'}</span>`;
+            document.getElementById('controlPanelTitle').innerHTML = `• ${screen.name} (${screen.width || (activeScreenId === 'default' ? 960 : 1920)}×${screen.height || (activeScreenId === 'default' ? 192 : 1080)})`;
+            const monBadge = document.getElementById('monitorLiveBadge');
+            if (monBadge) {
+                if (screen.isBlackout) {
+                    monBadge.innerText = 'BLACKOUT';
+                    monBadge.className = 'screen-pill-badge blackout';
+                } else if (isActive && screen.isPlaying) {
+                    monBadge.innerText = activeScreenId === 'default' ? 'ON AIR' : 'LIVE';
+                    monBadge.className = `screen-pill-badge ${activeScreenId === 'default' ? 'onair' : 'live'}`;
+                } else if (isActive) {
+                    monBadge.innerText = 'CONNECTED';
+                    monBadge.className = 'screen-pill-badge live';
+                } else {
+                    monBadge.innerText = 'OFFLINE';
+                    monBadge.className = 'screen-pill-badge ready';
+                }
+            }
             document.getElementById('playlistCount').innerText = `${screen.playlist.length} items`;
 
             const loadedName = loadedPlaylistNames[activeScreenId] || '';
@@ -1320,6 +1886,49 @@
                         `;
                     }
 
+                    // Per-Advert Schedule Window Pill & Collapsible Picker (Idea 2)
+                    const nowLocalStr = getWindhoekNowLocalInput(0);
+                    const hasSched = !!(item.scheduleStart || item.scheduleEnd);
+                    const isExpired = !!(item.scheduleEnd && nowLocalStr >= item.scheduleEnd);
+                    const isUpcoming = !!(item.scheduleStart && nowLocalStr < item.scheduleStart);
+                    let schedPillText = '⏰ Schedule';
+                    let schedPillClass = 'unset';
+                    if (isExpired) {
+                        schedPillText = '⛔ Expired';
+                        schedPillClass = 'expired';
+                    } else if (isUpcoming) {
+                        schedPillText = `⏰ Starts ${item.scheduleStart.slice(5).replace('T', ' ')}`;
+                        schedPillClass = '';
+                    } else if (item.scheduleEnd) {
+                        schedPillText = `⏰ Stops ${item.scheduleEnd.slice(5).replace('T', ' ')}`;
+                        schedPillClass = '';
+                    } else if (item.scheduleStart) {
+                        schedPillText = `⏰ Active`;
+                        schedPillClass = '';
+                    }
+
+                    const itemSchedBtn = `
+                        <button type="button" class="item-sched-pill ${schedPillClass}" onclick="toggleItemSchedDrawer('${item.id}', event)" title="Set Start/Stop time window for this slide">
+                            ${schedPillText}
+                        </button>
+                    `;
+
+                    const itemSchedDrawer = openItemScheduleIds.has(item.id) ? `
+                        <div class="item-schedule-drawer" onclick="event.stopPropagation()">
+                            <label style="font-size:0.7rem; color:#94a3b8; display:flex; align-items:center; gap:0.3rem;">
+                                Start:
+                                <input type="datetime-local" id="itemSchedStart_${item.id}" value="${item.scheduleStart || ''}" class="input-text" style="padding:0.2rem 0.4rem; font-size:0.72rem; width:auto;"
+                                       onchange="updateItemSchedule('${item.id}', this.value, document.getElementById('itemSchedEnd_${item.id}').value)">
+                            </label>
+                            <label style="font-size:0.7rem; color:#94a3b8; display:flex; align-items:center; gap:0.3rem;">
+                                Stop / Expire:
+                                <input type="datetime-local" id="itemSchedEnd_${item.id}" value="${item.scheduleEnd || ''}" class="input-text" style="padding:0.2rem 0.4rem; font-size:0.72rem; width:auto;"
+                                       onchange="updateItemSchedule('${item.id}', document.getElementById('itemSchedStart_${item.id}').value, this.value)">
+                            </label>
+                            ${hasSched ? `<button type="button" class="btn btn-danger" style="padding:0.2rem 0.5rem; font-size:0.7rem;" onclick="updateItemSchedule('${item.id}', '', '')">Clear</button>` : ''}
+                        </div>
+                    ` : '';
+
                     let tempLabelsCtrl = '';
                     if (item.type === 'temp') {
                         tempLabelsCtrl = `
@@ -1394,45 +2003,54 @@
                         welcomeCtrl = `
                             <div style="display:flex; flex-direction:column; gap:0.25rem; margin-top:0.35rem;" onclick="event.stopPropagation()">
                                 <div style="display:flex; align-items:center; gap:0.25rem;">
+                                    <span style="font-size:0.7rem; color:var(--text-muted); width:55px;">Top Line:</span>
+                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:145px;" 
+                                           type="text" value="${item.topEyebrow || ''}" placeholder="e.g. WELCOME TO"
+                                           onchange="updateWelcomeField('${item.id}', { topEyebrow: this.value })">
+                                </div>
+                                <div style="display:flex; align-items:center; gap:0.25rem;">
                                     <span style="font-size:0.7rem; color:var(--text-muted); width:55px;">Title:</span>
-                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:120px;" 
+                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:145px;" 
                                            type="text" value="${item.title || 'WELCOME'}" 
                                            onchange="updateWelcomeSettings('${item.id}', this.value, null, null, null, null, null, null)">
                                 </div>
                                 <div style="display:flex; align-items:center; gap:0.25rem;">
                                     <span style="font-size:0.7rem; color:var(--text-muted); width:55px;">Sub 1:</span>
-                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:120px;" 
+                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:145px;" 
                                            type="text" value="${item.subtitle || ''}" 
                                            onchange="updateWelcomeSettings('${item.id}', null, this.value, null, null, null, null, null)">
                                 </div>
                                 <div style="display:flex; align-items:center; gap:0.25rem;">
                                     <span style="font-size:0.7rem; color:var(--text-muted); width:55px;">Sub 2:</span>
-                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:120px;" 
+                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:145px;" 
                                            type="text" value="${item.subSubtitle || ''}" 
                                            onchange="updateWelcomeSettings('${item.id}', null, null, this.value, null, null, null, null)">
                                 </div>
                                 <div style="display:flex; align-items:center; gap:0.25rem;">
                                     <span style="font-size:0.7rem; color:var(--text-muted); width:55px;">Room:</span>
-                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:120px;" 
+                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:145px;" 
                                            type="text" value="${item.room || ''}" 
                                            onchange="updateWelcomeSettings('${item.id}', null, null, null, this.value, null, null, null)">
                                 </div>
                                 <div style="display:flex; align-items:center; gap:0.25rem;">
                                     <span style="font-size:0.7rem; color:var(--text-muted); width:55px;">Left Dir:</span>
-                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:120px;" 
+                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:145px;" 
                                            type="text" value="${item.leftDir || ''}" 
                                            onchange="updateWelcomeSettings('${item.id}', null, null, null, null, this.value, null, null)">
                                 </div>
                                 <div style="display:flex; align-items:center; gap:0.25rem;">
                                     <span style="font-size:0.7rem; color:var(--text-muted); width:55px;">Right Dir:</span>
-                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:120px;" 
+                                    <input class="input-text" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:145px;" 
                                            type="text" value="${item.rightDir || ''}" 
                                            onchange="updateWelcomeSettings('${item.id}', null, null, null, null, null, this.value, null)">
                                 </div>
                                 <div style="display:flex; align-items:center; gap:0.25rem;">
                                     <span style="font-size:0.7rem; color:var(--text-muted); width:55px;">Theme:</span>
-                                    <select class="select-styled" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:120px; border-color: rgba(255,255,255,0.08);" 
+                                    <select class="select-styled" style="padding:0.15rem 0.35rem; font-size:0.75rem; background:rgba(0,0,0,0.5); border-radius:4px; height:auto; width:175px; border-color: rgba(255,255,255,0.08);" 
                                             onchange="updateWelcomeSettings('${item.id}', null, null, null, null, null, null, this.value)">
+                                        <option value="gala-gold" ${item.bgTheme == 'gala-gold' ? 'selected' : ''}>✨ Executive Gala (Gold)</option>
+                                        <option value="gala-orange" ${item.bgTheme == 'gala-orange' ? 'selected' : ''}>🔥 Dome Signature (Orange)</option>
+                                        <option value="gala-obsidian" ${item.bgTheme == 'gala-obsidian' ? 'selected' : ''}>💎 Modern Obsidian (Cyan)</option>
                                         <option value="navy" ${(item.bgTheme == 'navy' || !item.bgTheme) ? 'selected' : ''}>Navy Blue</option>
                                         <option value="blue" ${item.bgTheme == 'blue' ? 'selected' : ''}>Classic Blue</option>
                                         <option value="dark" ${item.bgTheme == 'dark' ? 'selected' : ''}>Charcoal</option>
@@ -1543,7 +2161,9 @@
                                     ${durationCtrl}
                                     ${soundCtrl}
                                     ${sideInfoCtrl}
+                                    ${itemSchedBtn}
                                 </div>
+                                ${itemSchedDrawer}
                                 ${tempLabelsCtrl}
                                 ${welcomeCtrl}
                                 ${liveInfoCtrl}
@@ -1605,6 +2225,9 @@
                 iframe.src = 'about:blank';
                 placeholder.style.display = 'flex';
             }
+
+            // Refresh inline text editor drawer if open
+            renderInlineScreenEditor(false);
         }
 
         function ensureActiveScreenExistsInUIState(state) {
@@ -1929,6 +2552,13 @@
                 statusBadge.innerText = 'Connected';
                 statusBadge.style.color = '#00ff87';
                 statusBadge.style.background = 'rgba(0, 255, 135, 0.1)';
+                const cPill = document.getElementById('controlSpotifyPill');
+                if (cPill) {
+                    cPill.innerText = '🎵 Spotify Linked';
+                    cPill.style.color = '#4ade80';
+                    cPill.style.background = 'rgba(34, 197, 94, 0.14)';
+                    cPill.style.borderColor = 'rgba(74, 222, 128, 0.35)';
+                }
                 
                 if (spotifyRefreshInterval) {
                     clearInterval(spotifyRefreshInterval);
@@ -1942,6 +2572,15 @@
                 statusBadge.innerText = 'Disconnected';
                 statusBadge.style.color = 'var(--text-muted)';
                 statusBadge.style.background = 'rgba(255,255,255,0.04)';
+                const cPill = document.getElementById('controlSpotifyPill');
+                if (cPill) {
+                    cPill.innerText = '🎵 Spotify Offline';
+                    cPill.style.color = 'var(--text-muted)';
+                    cPill.style.background = 'rgba(255,255,255,0.05)';
+                    cPill.style.borderColor = 'rgba(255,255,255,0.08)';
+                }
+                const cTrack = document.getElementById('controlSpotifyTrackLine');
+                if (cTrack) cTrack.innerText = 'Manage Spotify link in Screen Settings';
                 
                 if (spotifyRefreshInterval) {
                     clearInterval(spotifyRefreshInterval);
@@ -2072,8 +2711,11 @@
             spotifyFetch('me/player/currently-playing')
                 .then(data => {
                     if (data && data.item) {
+                        const artistsStr = data.item.artists.map(a => a.name).join(', ');
                         document.getElementById('spotifyTrackName').innerText = data.item.name;
-                        document.getElementById('spotifyArtistName').innerText = data.item.artists.map(a => a.name).join(', ');
+                        document.getElementById('spotifyArtistName').innerText = artistsStr;
+                        const cTrack = document.getElementById('controlSpotifyTrackLine');
+                        if (cTrack) cTrack.innerText = `🎵 Spotify (${data.is_playing ? 'Playing' : 'Paused'}): ${data.item.name} — ${artistsStr}`;
                         if (data.item.album && data.item.album.images.length > 0) {
                             document.getElementById('spotifyTrackArt').src = data.item.album.images[0].url;
                             document.getElementById('spotifyTrackArt').style.display = 'block';

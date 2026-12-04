@@ -2586,4 +2586,567 @@ input:checked + .slider:before {
     }
 }
 
+/* =========================================================================
+   EXECUTIVE GEOMETRIC WELCOME THEMES (Gold Gala, Dome Orange, Obsidian)
+   ========================================================================= */
+.welcome-gala-beams {
+    display: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.welcome-slide-layout.theme-welcome-gala-gold .welcome-gala-beams,
+.welcome-slide-layout.theme-welcome-gala-orange .welcome-gala-beams,
+.welcome-slide-layout.theme-welcome-gala-obsidian .welcome-gala-beams {
+    display: block;
+}
+
+.welcome-slide-layout.theme-welcome-gala-gold .welcome-header,
+.welcome-slide-layout.theme-welcome-gala-gold .welcome-body,
+.welcome-slide-layout.theme-welcome-gala-gold .welcome-footer,
+.welcome-slide-layout.theme-welcome-gala-orange .welcome-header,
+.welcome-slide-layout.theme-welcome-gala-orange .welcome-body,
+.welcome-slide-layout.theme-welcome-gala-orange .welcome-footer,
+.welcome-slide-layout.theme-welcome-gala-obsidian .welcome-header,
+.welcome-slide-layout.theme-welcome-gala-obsidian .welcome-body,
+.welcome-slide-layout.theme-welcome-gala-obsidian .welcome-footer {
+    position: relative;
+    z-index: 2;
+}
+
+.welcome-top-eyebrow {
+    font-family: 'Outfit', 'Inter', sans-serif;
+    font-size: clamp(1.3rem, 2.4vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #f1f5f9;
+    margin-bottom: 0.15rem;
+    text-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* Theme: Executive Gala (Gold) */
+.theme-welcome-gala-gold {
+    background: radial-gradient(ellipse at 50% 45%, #162645 0%, #0b1326 65%, #060a14 100%) !important;
+    color: #ffffff;
+}
+.theme-welcome-gala-gold .gala-beam-primary { stroke: url(#welcomeGradGold); }
+.theme-welcome-gala-gold .gala-beam-secondary { stroke: rgba(230, 198, 117, 0.35); }
+.theme-welcome-gala-gold .welcome-title {
+    background: linear-gradient(180deg, #f8e4a0 0%, #dfc06b 48%, #b68e3b 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none !important;
+    filter: drop-shadow(0 8px 24px rgba(212, 175, 55, 0.28));
+}
+.theme-welcome-gala-gold .welcome-subtitle {
+    font-size: clamp(1.4rem, 2.5vw, 2.5rem) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.16em !important;
+    color: #e2e8f0 !important;
+}
+.theme-welcome-gala-gold .welcome-room,
+.theme-welcome-gala-gold .welcome-arrow-wrapper {
+    color: #e6c675 !important;
+}
+
+/* Theme: Dome Signature (Orange #ff7b00) */
+.theme-welcome-gala-orange {
+    background: radial-gradient(ellipse at 50% 45%, #14223e 0%, #091122 65%, #050811 100%) !important;
+    color: #ffffff;
+}
+.theme-welcome-gala-orange .gala-beam-primary { stroke: url(#welcomeGradOrange); }
+.theme-welcome-gala-orange .gala-beam-secondary { stroke: rgba(255, 123, 0, 0.35); }
+.theme-welcome-gala-orange .welcome-title {
+    background: linear-gradient(180deg, #ffffff 0%, #ffd2a6 42%, #ff7b00 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none !important;
+    filter: drop-shadow(0 8px 26px rgba(255, 123, 0, 0.32));
+}
+.theme-welcome-gala-orange .welcome-subtitle {
+    font-size: clamp(1.4rem, 2.5vw, 2.5rem) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.16em !important;
+    color: #e2e8f0 !important;
+}
+.theme-welcome-gala-orange .welcome-room,
+.theme-welcome-gala-orange .welcome-arrow-wrapper {
+    color: #ff8c1a !important;
+}
+
+/* Theme: Modern Obsidian (Cyan + Orange) */
+.theme-welcome-gala-obsidian {
+    background: radial-gradient(ellipse at 50% 45%, #111c33 0%, #080d19 68%, #04060d 100%) !important;
+    color: #ffffff;
+}
+.theme-welcome-gala-obsidian .gala-beam-primary { stroke: url(#welcomeGradCyanOrange); }
+.theme-welcome-gala-obsidian .gala-beam-secondary { stroke: rgba(56, 189, 248, 0.32); }
+.theme-welcome-gala-obsidian .welcome-title {
+    background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 65%, #94a3b8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none !important;
+    filter: drop-shadow(0 8px 24px rgba(56, 189, 248, 0.25));
+}
+.theme-welcome-gala-obsidian .welcome-subtitle {
+    font-size: clamp(1.4rem, 2.5vw, 2.5rem) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.16em !important;
+    color: #e2e8f0 !important;
+}
+.theme-welcome-gala-obsidian .welcome-room,
+.theme-welcome-gala-obsidian .welcome-arrow-wrapper {
+    color: #38bdf8 !important;
+}
+
+/* Compact Big LED (960x192) scaling for Gala Welcome themes */
+.layout-compact .welcome-top-eyebrow {
+    font-size: 0.78rem !important;
+    letter-spacing: 0.2em !important;
+    margin-bottom: 0 !important;
+}
+.layout-compact .theme-welcome-gala-gold .welcome-title,
+.layout-compact .theme-welcome-gala-orange .welcome-title,
+.layout-compact .theme-welcome-gala-obsidian .welcome-title {
+    font-size: 2.5rem !important;
+    line-height: 1.05 !important;
+}
+.layout-compact .theme-welcome-gala-gold .welcome-subtitle,
+.layout-compact .theme-welcome-gala-orange .welcome-subtitle,
+.layout-compact .theme-welcome-gala-obsidian .welcome-subtitle {
+    font-size: 0.85rem !important;
+    letter-spacing: 0.14em !important;
+}
+.layout-compact .theme-welcome-gala-gold .welcome-room,
+.layout-compact .theme-welcome-gala-orange .welcome-room,
+.layout-compact .theme-welcome-gala-obsidian .welcome-room {
+    font-size: 0.8rem !important;
+    margin-top: 0.1rem !important;
+}
+
+/* =========================================================================
+   BROADCAST CONTROL ROOM DASHBOARD UI STYLES
+   ========================================================================= */
+.studio-header-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+}
+.studio-broadcast-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #38bdf8;
+    flex-shrink: 0;
+}
+.studio-main-title {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+    line-height: 1.15;
+}
+.studio-main-subtitle {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #8b92b0;
+}
+.screens-connected-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.42rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(6, 78, 59, 0.55);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #6ee7b7;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.screens-connected-pill .live-pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 10px #34d399;
+}
+
+/* Left Rail: Live Screen Cards */
+.sidebar-section-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 0.5rem;
+    padding: 0 0.25rem;
+}
+.sidebar-screen-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.screen-rail-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.7rem 0.8rem;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    color: #f1f5f9;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.18s ease;
+    font-family: inherit;
+}
+.screen-rail-card:hover {
+    background: rgba(30, 41, 59, 0.75);
+    border-color: rgba(148, 163, 184, 0.3);
+}
+.screen-rail-card.active-onair {
+    background: linear-gradient(90deg, rgba(255, 123, 0, 0.18) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border: 1.5px solid #ff7b00;
+    box-shadow: 0 0 18px rgba(255, 123, 0, 0.18);
+}
+.screen-rail-card.active-live {
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.18) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border: 1.5px solid #38bdf8;
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.16);
+}
+.screen-rail-card.active-ready {
+    background: linear-gradient(90deg, rgba(148, 163, 184, 0.16) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border: 1.5px solid #94a3b8;
+}
+.screen-rail-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.screen-rail-res {
+    font-size: 0.68rem;
+    color: #94a3b8;
+    margin-top: 2px;
+}
+.screen-pill-badge {
+    font-size: 0.62rem;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    padding: 0.2rem 0.45rem;
+    border-radius: 6px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+}
+.screen-pill-badge.onair { background: #ff7b00; color: #090d16; }
+.screen-pill-badge.live { background: #38bdf8; color: #090d16; }
+.screen-pill-badge.blackout { background: rgba(239, 68, 68, 0.22); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.45); }
+.screen-pill-badge.ready { background: rgba(51, 65, 85, 0.8); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.2); }
+
+/* Control Room 2-Column Studio Grid (Center Monitor + Right Triggers) */
+.control-room-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.85fr) minmax(260px, 1fr);
+    gap: 1.5rem;
+    width: 100%;
+    align-items: start;
+}
+.control-room-center {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
+}
+
+/* Quick Scene & Sponsor Trigger Rows */
+.quick-trigger-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+.quick-trigger-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.72rem 0.85rem;
+    border-radius: 11px;
+    background: rgba(9, 14, 26, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+}
+.quick-trigger-name {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #f1f5f9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.quick-trigger-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+}
+.btn-go-live {
+    background: linear-gradient(135deg, #ff8c1a 0%, #e86700 100%);
+    color: #090d16;
+    border: none;
+    border-radius: 8px;
+    padding: 0.38rem 0.75rem;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+}
+.btn-go-live:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(255, 123, 0, 0.35);
+}
+.btn-go-live.is-live {
+    background: rgba(34, 197, 94, 0.18);
+    color: #4ade80;
+    border: 1px solid rgba(74, 222, 128, 0.45);
+}
+.btn-sched-mini {
+    background: rgba(30, 41, 59, 0.8);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 8px;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.btn-sched-mini:hover {
+    border-color: #38bdf8;
+    color: #38bdf8;
+}
+
+/* Inline Quick Screen Text Editor Drawer */
+.inline-text-editor-box {
+    margin-top: 0.9rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+.inline-editor-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
+    margin-top: 0.6rem;
+}
+.inline-editor-field label {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    margin-bottom: 0.25rem;
+}
+.inline-editor-field input,
+.inline-editor-field select {
+    width: 100%;
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    background: rgba(6, 10, 20, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-family: inherit;
+    outline: none;
+}
+.inline-editor-field input:focus,
+.inline-editor-field select:focus {
+    border-color: #ff7b00;
+}
+
+/* Synced Venue Music & Controls Console */
+.synced-controls-deck {
+    background: rgba(9, 14, 26, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 12px;
+    padding: 1rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+.synced-transport-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+.transport-btn-group {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+.btn-transport {
+    width: 38px;
+    height: 36px;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(30, 41, 59, 0.8);
+    color: #f8fafc;
+    font-size: 0.95rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+}
+.btn-transport:hover {
+    background: rgba(51, 65, 85, 0.9);
+}
+.btn-transport.primary-play {
+    width: 44px;
+    background: linear-gradient(135deg, #ff8c1a, #e86700);
+    color: #090d16;
+    border: none;
+    font-weight: 900;
+}
+
+/* Event Scheduler Cards */
+.sched-event-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    border-radius: 12px;
+    background: rgba(9, 14, 26, 0.8);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+}
+.sched-event-card.status-active {
+    border-color: rgba(255, 123, 0, 0.65);
+    background: linear-gradient(90deg, rgba(255, 123, 0, 0.12), rgba(9, 14, 26, 0.88));
+}
+.sched-event-card.status-completed {
+    opacity: 0.58;
+}
+.sched-badge {
+    font-size: 0.65rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+}
+.sched-badge.scheduled { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+.sched-badge.active { background: rgba(255, 123, 0, 0.24); color: #ff8c1a; border: 1px solid #ff7b00; }
+.sched-badge.completed { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+
+/* Per-Advert Schedule Window Pill */
+.item-sched-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.12);
+    color: #38bdf8;
+}
+.item-sched-pill.expired {
+    border-color: rgba(239, 68, 68, 0.45);
+    background: rgba(239, 68, 68, 0.16);
+    color: #f87171;
+}
+.item-sched-pill.unset {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-muted);
+}
+.item-schedule-drawer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.45rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: 8px;
+    background: rgba(6, 10, 20, 0.7);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+}
+
+/* Mobile Screen Pills (hidden on desktop, visible on mobile <= 960px) */
+.mobile-screen-pills-bar {
+    display: none;
+}
+
+@media (max-width: 1120px) {
+    .control-room-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 960px) {
+    .sidebar-screen-cards,
+    .sidebar-section-label {
+        display: none !important;
+    }
+    .studio-header-brand {
+        display: none;
+    }
+    .screens-connected-pill {
+        padding: 0.28rem 0.6rem;
+        font-size: 0.65rem;
+    }
+    .mobile-screen-pills-bar {
+        display: flex;
+        gap: 0.45rem;
+        overflow-x: auto;
+        padding: 0.2rem 0;
+        width: 100%;
+    }
+    .mobile-screen-pill {
+        flex-shrink: 0;
+        padding: 0.38rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        background: rgba(15, 23, 42, 0.85);
+        color: #cbd5e1;
+        cursor: pointer;
+    }
+    .mobile-screen-pill.active {
+        background: #ff7b00;
+        color: #090d16;
+        border-color: #ff9f43;
+    }
+    .inline-editor-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
 

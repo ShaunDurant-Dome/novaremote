@@ -59,6 +59,7 @@ let state = {
         }
     },
     savedPlaylists: [],    // Array of: { name: 'Morning Ads', playlist: [...] }
+    scheduledEvents: [],   // Array of: { id, title, screenId, playlistName, startDateTime, endDateTime, endAction, status, snapshots }
     screenConfig: {
         x: 1920,
         y: 0,
@@ -88,6 +89,9 @@ function loadState() {
         try {
             const data = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
             state = { ...state, ...data };
+            if (!Array.isArray(state.scheduledEvents)) {
+                state.scheduledEvents = [];
+            }
 
             // Migration: Ensure TV screens have 1920x1080 resolution, EXCEPT ultra-wide LED banner screens (like Big LED 960x192)
             if (state.screens) {
@@ -127,9 +131,9 @@ function loadState() {
                 }
             }
 
-            // Stop playback on start for all screens to be safe
+            // Preserve previous play/pause state across server restarts so live screens resume seamlessly
             for (let sid in state.screens) {
-                state.screens[sid].isPlaying = false;
+                state.screens[sid].isPlaying = !!state.screens[sid].isPlaying;
                 
                 // Migrate per-screen resolution properties
                 if (state.screens[sid].width === undefined) {
@@ -183,6 +187,65 @@ function loadState() {
 }
 const screenSlideTimers = {};
 
+function getWindhoekNowInfo() {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Africa/Windhoek',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        weekday: 'short',
+        hour12: false
+    }).formatToParts(now);
+
+    const map = {};
+    for (const p of parts) map[p.type] = p.value;
+    let hr = map.hour || '00';
+    if (hr === '24') hr = '00';
+    const yyyy = map.year || '2026';
+    const mm = (map.month || '01').padStart(2, '0');
+    const dd = (map.day || '01').padStart(2, '0');
+    const min = (map.minute || '00').padStart(2, '0');
+    const hh = hr.padStart(2, '0');
+    const dayNamesMap = { 'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6 };
+
+    return {
+        dateTimeStr: `${yyyy}-${mm}-${dd}T${hh}:${min}`,
+        timeStr: `${hh}:${min}`,
+        weekdayStr: map.weekday || 'Mon',
+        currentDay: dayNamesMap[map.weekday] !== undefined ? dayNamesMap[map.weekday] : 1
+    };
+}
+
+function isPlaylistItemActive(item, nowDateTimeStr) {
+    if (!item) return false;
+    const nowStr = nowDateTimeStr || getWindhoekNowInfo().dateTimeStr;
+    if (item.scheduleStart && item.scheduleStart.trim() !== '' && nowStr < item.scheduleStart.trim()) {
+        return false;
+    }
+    if (item.scheduleEnd && item.scheduleEnd.trim() !== '' && nowStr >= item.scheduleEnd.trim()) {
+        return false;
+    }
+    return true;
+}
+
+function findNextActivePlaylistIndex(playlist, currentIndex, direction = 1, nowDateTimeStr) {
+    if (!Array.isArray(playlist) || playlist.length === 0) return -1;
+    const nowStr = nowDateTimeStr || getWindhoekNowInfo().dateTimeStr;
+    const len = playlist.length;
+    const startIdx = (currentIndex >= 0 && currentIndex < len) ? currentIndex : 0;
+
+    for (let step = 1; step <= len; step++) {
+        const idx = (startIdx + (direction * step) + (len * 10)) % len;
+        if (isPlaylistItemActive(playlist[idx], nowStr)) {
+            return idx;
+        }
+    }
+    return -1; // No active items in current window
+}
+
 function armScreenSlideTimer(sid) {
     if (screenSlideTimers[sid]) {
         clearTimeout(screenSlideTimers[sid]);
@@ -194,8 +257,23 @@ function armScreenSlideTimer(sid) {
         return;
     }
 
+    const nowStr = getWindhoekNowInfo().dateTimeStr;
+
     if (screen.currentIndex < 0 || screen.currentIndex >= screen.playlist.length) {
         screen.currentIndex = 0;
+    }
+
+    // If current item is outside its active schedule window, jump to next active item
+    if (!isPlaylistItemActive(screen.playlist[screen.currentIndex], nowStr)) {
+        const nextValid = findNextActivePlaylistIndex(screen.playlist, screen.currentIndex, 1, nowStr);
+        if (nextValid !== -1 && nextValid !== screen.currentIndex) {
+            screen.currentIndex = nextValid;
+            saveState();
+            broadcastScreenState(sid);
+            broadcastGlobalState();
+        } else if (nextValid === -1) {
+            return;
+        }
     }
 
     const item = screen.playlist[screen.currentIndex];
@@ -209,12 +287,15 @@ function armScreenSlideTimer(sid) {
     screenSlideTimers[sid] = setTimeout(() => {
         delete screenSlideTimers[sid];
         if (screen.isPlaying && !screen.isBlackout && screen.playlist.length > 0) {
-            screen.currentIndex = (screen.currentIndex + 1) % screen.playlist.length;
-            console.log(`[SLIDE TIMER] Server advancing screen '${sid}' to index ${screen.currentIndex}`);
-            saveState();
-            broadcastScreenState(sid);
-            broadcastGlobalState();
-            armScreenSlideTimer(sid);
+            const nextIdx = findNextActivePlaylistIndex(screen.playlist, screen.currentIndex, 1);
+            if (nextIdx !== -1) {
+                screen.currentIndex = nextIdx;
+                console.log(`[SLIDE TIMER] Server advancing screen '${sid}' to index ${screen.currentIndex}`);
+                saveState();
+                broadcastScreenState(sid);
+                broadcastGlobalState();
+                armScreenSlideTimer(sid);
+            }
         }
     }, durationSec * 1000);
 }
@@ -570,11 +651,19 @@ app.post('/api/playlists/load/:name', (req, res) => {
     
     state.screens[screenId].playlist = JSON.parse(JSON.stringify(saved.playlist));
     state.screens[screenId].currentIndex = state.screens[screenId].playlist.length > 0 ? 0 : -1;
-    state.screens[screenId].isPlaying = false; // Stop playback for safety
+    const autoPlay = req.query.autoPlay === '1' || req.query.autoPlay === 'true';
+    state.screens[screenId].isPlaying = autoPlay;
+    if (autoPlay) {
+        state.screens[screenId].isBlackout = false;
+    }
+    state.screens[screenId].activeLayoutName = saved.name;
     
     saveState();
     broadcastGlobalState();
     broadcastScreenState(screenId);
+    if (autoPlay) {
+        armScreenSlideTimer(screenId);
+    }
     res.json({ success: true, playlist: state.screens[screenId].playlist });
 });
 
@@ -1017,7 +1106,8 @@ wss.on('connection', (ws, req) => {
                     if (!screen.lastNextTime || (nowNext - screen.lastNextTime > 2500) || data.force) {
                         screen.lastNextTime = nowNext;
                         if (screen.playlist.length > 0) {
-                            screen.currentIndex = (screen.currentIndex + 1) % screen.playlist.length;
+                            const nextActive = findNextActivePlaylistIndex(screen.playlist, screen.currentIndex, 1);
+                            screen.currentIndex = nextActive !== -1 ? nextActive : (screen.currentIndex + 1) % screen.playlist.length;
                         }
                         broadcastScreenState(sid);
                         broadcastGlobalState();
@@ -1037,7 +1127,8 @@ wss.on('connection', (ws, req) => {
                     if (!screen.lastNextTime || (nowPrev - screen.lastNextTime > 2500) || data.force) {
                         screen.lastNextTime = nowPrev;
                         if (screen.playlist.length > 0) {
-                            screen.currentIndex = (screen.currentIndex - 1 + screen.playlist.length) % screen.playlist.length;
+                            const prevActive = findNextActivePlaylistIndex(screen.playlist, screen.currentIndex, -1);
+                            screen.currentIndex = prevActive !== -1 ? prevActive : (screen.currentIndex - 1 + screen.playlist.length) % screen.playlist.length;
                         }
                         broadcastScreenState(sid);
                         broadcastGlobalState();
@@ -1205,13 +1296,17 @@ wss.on('connection', (ws, req) => {
                         name: 'Conference Welcome',
                         type: 'welcome',
                         duration: parseInt(data.duration) || 15,
-                        title: 'WELCOME',
-                        subtitle: 'Effective Communicators',
-                        subSubtitle: 'Conference 2026',
-                        room: 'Swakop Room 4th Floor',
-                        leftDir: 'LIFT NORTH',
-                        rightDir: 'LIFT SOUTH',
-                        bgTheme: 'navy'
+                        topEyebrow: data.topEyebrow || 'WELCOME TO',
+                        title: data.title || 'THE DOME',
+                        subtitle: data.subtitle || 'NAMIBIA • CORPORATE SUMMIT 2026',
+                        subSubtitle: data.subSubtitle || '',
+                        room: data.room || '',
+                        leftDir: data.leftDir || '',
+                        rightDir: data.rightDir || '',
+                        bgTheme: data.bgTheme || 'gala-gold',
+                        showDomeLogo: data.showDomeLogo !== undefined ? !!data.showDomeLogo : false,
+                        showConfLogo: data.showConfLogo !== undefined ? !!data.showConfLogo : false,
+                        showArrows: data.showArrows !== undefined ? !!data.showArrows : false
                     };
                     screen.playlist.push(newWelcome);
                     if (screen.currentIndex === -1) {
@@ -1224,6 +1319,7 @@ wss.on('connection', (ws, req) => {
                 case 'UPDATE_WELCOME_SETTINGS':
                     const welcomeItem = screen.playlist.find(p => p.id === data.id);
                     if (welcomeItem && welcomeItem.type === 'welcome') {
+                        if (data.topEyebrow !== undefined) welcomeItem.topEyebrow = data.topEyebrow;
                         welcomeItem.title = data.title !== undefined ? data.title : (welcomeItem.title || 'WELCOME');
                         welcomeItem.subtitle = data.subtitle !== undefined ? data.subtitle : (welcomeItem.subtitle || '');
                         welcomeItem.subSubtitle = data.subSubtitle !== undefined ? data.subSubtitle : (welcomeItem.subSubtitle || '');
@@ -1339,6 +1435,45 @@ wss.on('connection', (ws, req) => {
                     broadcastScreenState(sid);
                     broadcastGlobalState();
                     break;
+                case 'UPDATE_ITEM_SCHEDULE':
+                    const schedItem = screen.playlist.find(p => p.id === data.id);
+                    if (schedItem) {
+                        schedItem.scheduleStart = (data.scheduleStart || '').trim();
+                        schedItem.scheduleEnd = (data.scheduleEnd || '').trim();
+                    }
+                    saveState();
+                    broadcastScreenState(sid);
+                    broadcastGlobalState();
+                    armScreenSlideTimer(sid);
+                    break;
+                case 'ADD_SCHEDULED_EVENT':
+                    if (!Array.isArray(state.scheduledEvents)) state.scheduledEvents = [];
+                    if (data.startDateTime && data.playlistName) {
+                        const newEv = {
+                            id: 'ev-' + Date.now() + '-' + Math.round(Math.random() * 1000),
+                            title: (data.title || data.playlistName || 'Scheduled Event').trim(),
+                            screenId: data.targetScreenId || sid || 'default',
+                            playlistName: data.playlistName,
+                            startDateTime: data.startDateTime.trim(),
+                            endDateTime: (data.endDateTime || '').trim(),
+                            endAction: data.endAction || 'blackout',
+                            status: 'scheduled',
+                            snapshots: {}
+                        };
+                        state.scheduledEvents.push(newEv);
+                        state.scheduledEvents.sort((a, b) => (a.startDateTime || '').localeCompare(b.startDateTime || ''));
+                        saveState();
+                        evaluateScheduledEvents();
+                        broadcastGlobalState();
+                    }
+                    break;
+                case 'DELETE_SCHEDULED_EVENT':
+                    if (Array.isArray(state.scheduledEvents)) {
+                        state.scheduledEvents = state.scheduledEvents.filter(ev => ev.id !== data.id);
+                        saveState();
+                        broadcastGlobalState();
+                    }
+                    break;
                 case 'UPDATE_BLACKOUT_SCHEDULE':
                     screen.blackoutSchedule = {
                         enabled: !!data.enabled,
@@ -1378,37 +1513,143 @@ app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// Blackout scheduler check (runs every 10 seconds to respond quickly to scheduled times)
+// Event Scene Scheduler Evaluator (Idea 1)
+function evaluateScheduledEvents() {
+    if (!Array.isArray(state.scheduledEvents) || state.scheduledEvents.length === 0) return false;
+    const { dateTimeStr: nowStr } = getWindhoekNowInfo();
+    let changed = false;
+
+    const getTargetScreenIds = (targetSid) => {
+        if (targetSid === 'all') {
+            return Object.keys(state.screens).filter(k => k !== 'admin');
+        }
+        return state.screens[targetSid] ? [targetSid] : [];
+    };
+
+    for (const ev of state.scheduledEvents) {
+        if (ev.status === 'completed') continue;
+
+        const targetSids = getTargetScreenIds(ev.screenId);
+
+        // 1. Activate scheduled event when start time arrives
+        if (ev.status === 'scheduled' && ev.startDateTime && nowStr >= ev.startDateTime) {
+            if (ev.endDateTime && nowStr >= ev.endDateTime) {
+                ev.status = 'completed';
+                changed = true;
+                continue;
+            }
+
+            console.log(`[EVENT SCHEDULER] Activating event "${ev.title}" (${ev.playlistName}) on [${targetSids.join(', ')}] at ${nowStr}`);
+            ev.snapshots = ev.snapshots || {};
+
+            for (const targetSid of targetSids) {
+                const sc = state.screens[targetSid];
+                if (!sc) continue;
+
+                // Save snapshot for 'revert'
+                ev.snapshots[targetSid] = {
+                    playlist: JSON.parse(JSON.stringify(sc.playlist || [])),
+                    activeLayoutName: sc.activeLayoutName || '',
+                    isBlackout: !!sc.isBlackout
+                };
+
+                if (ev.playlistName === '__BLACKOUT__') {
+                    sc.isBlackout = true;
+                    sc.lastScheduledState = true;
+                    spotifyServerAction(targetSid, 'pause');
+                    broadcastScreenState(targetSid);
+                } else {
+                    const saved = state.savedPlaylists.find(p => p.name.toLowerCase() === ev.playlistName.toLowerCase());
+                    if (saved) {
+                        sc.playlist = JSON.parse(JSON.stringify(saved.playlist));
+                        sc.currentIndex = sc.playlist.length > 0 ? 0 : -1;
+                        sc.isPlaying = sc.playlist.length > 0;
+                        sc.isBlackout = false;
+                        sc.lastScheduledState = false;
+                        sc.activeLayoutName = saved.name;
+                        spotifyServerAction(targetSid, 'resume');
+                        broadcastScreenState(targetSid);
+                        armScreenSlideTimer(targetSid);
+                    }
+                }
+            }
+
+            ev.status = 'active';
+            changed = true;
+        }
+
+        // 2. End active event when endDateTime is reached
+        if (ev.status === 'active' && ev.endDateTime && nowStr >= ev.endDateTime) {
+            console.log(`[EVENT SCHEDULER] Ending event "${ev.title}" with action "${ev.endAction}" on [${targetSids.join(', ')}] at ${nowStr}`);
+            for (const targetSid of targetSids) {
+                const sc = state.screens[targetSid];
+                if (!sc) continue;
+
+                if (ev.endAction === 'blackout') {
+                    sc.isBlackout = true;
+                    sc.lastScheduledState = true;
+                    spotifyServerAction(targetSid, 'pause');
+                    broadcastScreenState(targetSid);
+                } else if (ev.endAction === 'revert') {
+                    const snap = ev.snapshots && ev.snapshots[targetSid];
+                    if (snap && Array.isArray(snap.playlist)) {
+                        sc.playlist = JSON.parse(JSON.stringify(snap.playlist));
+                        sc.currentIndex = sc.playlist.length > 0 ? 0 : -1;
+                        sc.isPlaying = sc.playlist.length > 0;
+                        sc.isBlackout = false;
+                        sc.activeLayoutName = snap.activeLayoutName || '';
+                        broadcastScreenState(targetSid);
+                        armScreenSlideTimer(targetSid);
+                    }
+                } else if (ev.endAction && ev.endAction.startsWith('playlist:')) {
+                    const nextName = ev.endAction.slice('playlist:'.length);
+                    const nextSaved = state.savedPlaylists.find(p => p.name.toLowerCase() === nextName.toLowerCase());
+                    if (nextSaved) {
+                        sc.playlist = JSON.parse(JSON.stringify(nextSaved.playlist));
+                        sc.currentIndex = sc.playlist.length > 0 ? 0 : -1;
+                        sc.isPlaying = sc.playlist.length > 0;
+                        sc.isBlackout = false;
+                        sc.activeLayoutName = nextSaved.name;
+                        broadcastScreenState(targetSid);
+                        armScreenSlideTimer(targetSid);
+                    }
+                }
+            }
+
+            ev.status = 'completed';
+            changed = true;
+        }
+    }
+
+    return changed;
+}
+
+// Blackout + Event + Per-Item Expiry scheduler check (runs every 10 seconds in Africa/Windhoek time)
 setInterval(() => {
     try {
-        const formatter = new Intl.DateTimeFormat("en-US", {
-            timeZone: "Africa/Windhoek",
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false
-        });
-        const parts = formatter.formatToParts(new Date());
-        let hours = '00';
-        let minutes = '00';
-        for (const part of parts) {
-            if (part.type === 'hour') hours = part.value;
-            if (part.type === 'minute') minutes = part.value;
+        const { dateTimeStr: nowDateTimeStr, timeStr: currentTime, weekdayStr, currentDay } = getWindhoekNowInfo();
+
+        let stateChanged = evaluateScheduledEvents();
+
+        // Determine which screens currently have an active non-blackout Scheduled Event (overrides weekly blackout!)
+        const activeEventOverrideScreens = new Set();
+        if (Array.isArray(state.scheduledEvents)) {
+            for (const ev of state.scheduledEvents) {
+                if (ev.status === 'active' && ev.playlistName !== '__BLACKOUT__') {
+                    if (ev.screenId === 'all') {
+                        Object.keys(state.screens).forEach(k => activeEventOverrideScreens.add(k));
+                    } else {
+                        activeEventOverrideScreens.add(ev.screenId);
+                    }
+                }
+            }
         }
-        if (hours === '24') hours = '00';
-        const currentTime = `${hours.padStart(2, '0')}:${minutes.padStart(2, '0')}`;
-
-        const formatterDay = new Intl.DateTimeFormat("en-US", {
-            timeZone: "Africa/Windhoek",
-            weekday: "short"
-        });
-        const weekdayStr = formatterDay.format(new Date());
-        const dayNamesMap = { 'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6 };
-        const currentDay = dayNamesMap[weekdayStr];
-
-        let stateChanged = false;
 
         for (let sid in state.screens) {
             const screen = state.screens[sid];
+            if (activeEventOverrideScreens.has(sid)) {
+                continue; // Do not let weekly blackout interrupt an active Scheduled Event!
+            }
             if (screen.blackoutSchedule && screen.blackoutSchedule.enabled) {
                 const days = screen.blackoutSchedule.days || {};
                 
@@ -1464,13 +1705,27 @@ setInterval(() => {
             }
         }
 
-        // Continuous Watchdog: Ensure slide timer is running for any playing screen not in blackout
+        // Continuous Watchdog + Per-Item Expiry Check (Idea 2)
         for (let sid in state.screens) {
             const sc = state.screens[sid];
             if (sc && sc.isPlaying && !sc.isBlackout && sc.playlist && sc.playlist.length > 0) {
+                const currentIdx = (sc.currentIndex >= 0 && sc.currentIndex < sc.playlist.length) ? sc.currentIndex : 0;
+                const currentItem = sc.playlist[currentIdx];
+
+                // If currently displaying item has expired or not yet started, advance immediately
+                if (currentItem && !isPlaylistItemActive(currentItem, nowDateTimeStr)) {
+                    const nextValid = findNextActivePlaylistIndex(sc.playlist, currentIdx, 1, nowDateTimeStr);
+                    if (nextValid !== -1 && nextValid !== currentIdx) {
+                        console.log(`[ITEM SCHEDULE] Skipping out-of-window item "${currentItem.name}" on "${sid}" -> index ${nextValid}`);
+                        sc.currentIndex = nextValid;
+                        stateChanged = true;
+                        broadcastScreenState(sid);
+                        armScreenSlideTimer(sid);
+                        continue;
+                    }
+                }
+
                 if (!screenSlideTimers[sid]) {
-                    const currentIdx = (sc.currentIndex >= 0 && sc.currentIndex < sc.playlist.length) ? sc.currentIndex : 0;
-                    const currentItem = sc.playlist[currentIdx];
                     if (currentItem && currentItem.type !== 'video') {
                         console.log(`[WATCHDOG] Re-arming inactive slide timer for screen "${sid}" on item "${currentItem.name}"`);
                         armScreenSlideTimer(sid);

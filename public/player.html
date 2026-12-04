@@ -122,6 +122,36 @@
 
         <!-- Conference Welcome Slide -->
         <div id="welcomeContainer" class="welcome-slide-layout" style="display: none;">
+            <!-- Geometric Diagonal Beams Overlay (Shown on Executive Gala themes) -->
+            <svg class="welcome-gala-beams" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                    <linearGradient id="welcomeGradGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#f7e39c"/>
+                        <stop offset="50%" stop-color="#d4af37"/>
+                        <stop offset="100%" stop-color="#8f6b24"/>
+                    </linearGradient>
+                    <linearGradient id="welcomeGradOrange" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#ffb057"/>
+                        <stop offset="50%" stop-color="#ff7b00"/>
+                        <stop offset="100%" stop-color="#9a3f00"/>
+                    </linearGradient>
+                    <linearGradient id="welcomeGradCyanOrange" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#38bdf8"/>
+                        <stop offset="55%" stop-color="#0284c7"/>
+                        <stop offset="100%" stop-color="#ff7b00"/>
+                    </linearGradient>
+                </defs>
+                <line x1="-40" y1="360" x2="380" y2="-40" class="gala-beam-primary" stroke-width="18" />
+                <line x1="-40" y1="440" x2="460" y2="-40" class="gala-beam-secondary" stroke-width="7" />
+                <line x1="-40" y1="540" x2="380" y2="940" class="gala-beam-primary" stroke-width="18" />
+                <line x1="-40" y1="460" x2="460" y2="940" class="gala-beam-secondary" stroke-width="7" />
+                <line x1="1640" y1="360" x2="1220" y2="-40" class="gala-beam-primary" stroke-width="18" />
+                <line x1="1640" y1="440" x2="1140" y2="-40" class="gala-beam-secondary" stroke-width="7" />
+                <line x1="1640" y1="540" x2="1220" y2="940" class="gala-beam-primary" stroke-width="18" />
+                <line x1="1640" y1="460" x2="1140" y2="940" class="gala-beam-secondary" stroke-width="7" />
+                <polygon points="800,30 1555,450 800,870 45,450" fill="none" class="gala-beam-secondary" stroke-width="2" opacity="0.35" />
+            </svg>
+
             <!-- Header bar: Logo Left and Logo Right -->
             <div class="welcome-header">
                 <!-- Left: THE DOME CONFERENCE logo image -->
@@ -136,6 +166,7 @@
 
             <!-- Central Content Area -->
             <div class="welcome-body">
+                <div id="welcomeTopEyebrow" class="welcome-top-eyebrow" style="display: none;">WELCOME TO</div>
                 <div id="welcomeTitle" class="welcome-title">WELCOME</div>
                 <div id="welcomeSubtitle" class="welcome-subtitle">EFFECTIVE COMMUNICATORS</div>
                 <div id="welcomeSubSubtitle" class="welcome-subsubtitle">CONFERENCE 2026</div>
@@ -1333,14 +1364,26 @@
                     }
  
                     // Populate text content
+                    const welcomeTopEl = document.getElementById('welcomeTopEyebrow');
+                    if (welcomeTopEl) {
+                        if (item.topEyebrow && item.topEyebrow.trim() !== '') {
+                            welcomeTopEl.innerText = item.topEyebrow.trim();
+                            welcomeTopEl.style.display = 'block';
+                        } else {
+                            welcomeTopEl.style.display = 'none';
+                        }
+                    }
+
                     let titleText = item.title || 'WELCOME';
                     titleText = titleText.replace(/^[•\s\-\*·\.\u2022\u00b7\u2219\u25cf\u25e6·◦∙•●*.-]+/g, '');
                     welcomeTitleEl.innerText = titleText;
                     welcomeSubtitleEl.innerText = item.subtitle || '';
+                    welcomeSubtitleEl.style.display = (item.subtitle && item.subtitle.trim() !== '') ? 'block' : 'none';
                     welcomeSubSubtitleEl.innerText = item.subSubtitle || '';
+                    welcomeSubSubtitleEl.style.display = (item.subSubtitle && item.subSubtitle.trim() !== '') ? 'block' : 'none';
                     
                     // Format room text: support <sup>ST</sup>, <sup>ND</sup>, <sup>RD</sup>, <sup>TH</sup>
-                    if (item.room) {
+                    if (item.room && item.room.trim() !== '') {
                         let roomText = item.room;
                         roomText = roomText.replace(/(\d+)\s*(st|nd|rd|th)/i, '$1<sup>$2</sup>');
                         welcomeRoomEl.innerHTML = roomText;
@@ -1349,24 +1392,27 @@
                         welcomeRoomEl.style.display = 'none';
                     }
  
-                    // Left Direction Text and visibility
-                    if (item.leftDir && item.leftDir.trim() !== '') {
+                    // Left & Right Direction Text and visibility
+                    const hasLeftDir = !!(item.leftDir && item.leftDir.trim() !== '');
+                    const hasRightDir = !!(item.rightDir && item.rightDir.trim() !== '');
+                    if (hasLeftDir) {
                         welcomeLeftDirEl.innerText = item.leftDir;
                         document.getElementById('welcomeLeftDirContainer').style.display = 'flex';
                     } else {
                         document.getElementById('welcomeLeftDirContainer').style.display = 'none';
                     }
- 
-                    // Right Direction Text and visibility
-                    if (item.rightDir && item.rightDir.trim() !== '') {
+                    if (hasRightDir) {
                         welcomeRightDirEl.innerText = item.rightDir;
                         document.getElementById('welcomeRightDirContainer').style.display = 'flex';
                     } else {
                         document.getElementById('welcomeRightDirContainer').style.display = 'none';
                     }
+                    const welcomeFooter = welcomeEl.querySelector('.welcome-footer');
+                    if (welcomeFooter) {
+                        welcomeFooter.style.display = (hasLeftDir || hasRightDir) ? 'flex' : 'none';
+                    }
  
                     // Apply Theme and preserve compact classes
-                    // Convert DOMTokenList classList to Array for older browser compatibility
                     Array.prototype.slice.call(welcomeEl.classList).forEach(cls => {
                         if (cls.startsWith('theme-welcome-')) {
                             welcomeEl.classList.remove(cls);
@@ -1374,28 +1420,23 @@
                     });
                     const theme = item.bgTheme || 'blue';
                     welcomeEl.classList.add(`theme-welcome-${theme}`);
+                    const isGalaTheme = theme.startsWith('gala-');
  
-                    // Toggle Logo displays (TV screen only, i.e., hVal >= 500)
+                    // Toggle Logo displays
                     const showDomeLogo = item.showDomeLogo !== false;
                     const showConfLogo = item.showConfLogo !== false;
                     const welcomeDomeImg = welcomeEl.querySelector('.welcome-dome-logo');
                     const welcomeConfImg = welcomeEl.querySelector('.welcome-conf-logo') || document.getElementById('welcomeConfLogo');
                     const welcomeHeader = welcomeEl.querySelector('.welcome-header');
  
-                    if (hVal >= 500) {
+                    if (hVal >= 500 || isGalaTheme) {
                         if (welcomeDomeImg) welcomeDomeImg.style.display = showDomeLogo ? 'block' : 'none';
                         if (welcomeConfImg) welcomeConfImg.style.display = showConfLogo ? 'block' : 'none';
-                        
-                        // Hide entire header and let content flow upwards if both are off
                         if (welcomeHeader) {
-                            if (!showDomeLogo && !showConfLogo) {
-                                welcomeHeader.style.display = 'none';
-                            } else {
-                                welcomeHeader.style.display = 'flex';
-                            }
+                            welcomeHeader.style.display = (!showDomeLogo && !showConfLogo) ? 'none' : 'flex';
                         }
                     } else {
-                        // For LED Wall, always show both
+                        // Legacy Conference Welcome on LED Wall keeps existing logo layout
                         if (welcomeDomeImg) welcomeDomeImg.style.display = 'block';
                         if (welcomeConfImg) welcomeConfImg.style.display = 'block';
                         if (welcomeHeader) welcomeHeader.style.display = 'flex';
