@@ -1631,7 +1631,7 @@ setInterval(() => {
 
         let stateChanged = evaluateScheduledEvents();
 
-        // Determine which screens currently have an active non-blackout Scheduled Event (overrides weekly blackout!)
+        // Determine which screens currently have an active non-blackout Scheduled Event OR an explicitly scheduled playlist item (overrides weekly blackout!)
         const activeEventOverrideScreens = new Set();
         if (Array.isArray(state.scheduledEvents)) {
             for (const ev of state.scheduledEvents) {
@@ -1641,6 +1641,17 @@ setInterval(() => {
                     } else {
                         activeEventOverrideScreens.add(ev.screenId);
                     }
+                }
+            }
+        }
+        for (let sid in state.screens) {
+            const sc = state.screens[sid];
+            if (sc && Array.isArray(sc.playlist)) {
+                const hasActiveTimedItem = sc.playlist.some(item =>
+                    (item && (item.scheduleStart || item.scheduleEnd) && isPlaylistItemActive(item, nowDateTimeStr))
+                );
+                if (hasActiveTimedItem) {
+                    activeEventOverrideScreens.add(sid);
                 }
             }
         }
