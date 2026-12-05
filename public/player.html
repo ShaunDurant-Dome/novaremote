@@ -612,9 +612,13 @@
         };
 
         function fetchState() {
-            fetch(`${prefixStr}/api/state`)
-                .then(res => res.json())
+            fetch(`${prefixStr}/api/state?t=${Date.now()}`, { cache: 'no-store' })
+                .then(res => {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                })
                 .then(data => {
+                    lastServerActivity = Date.now();
                     const screenState = data.screens ? data.screens[screenId] : null;
                     if (screenState) {
                         let width = screenState.width || (screenId === 'default' ? (data.screenConfig?.width || 955) : 1920);
@@ -633,7 +637,57 @@
                 .catch(err => console.warn('[PLAYER] Error polling state:', err));
         }
 
+        let lastServerActivity = Date.now();
+        let knownServerBootId = null;
+        let wsReconnectTimer = null;
+        let isSafeReloading = false;
+
+        // Safe reload helper: ONLY navigates after verifying the server responds with HTTP 200 OK
+        // Prevents Android WebView from ever getting stranded on a Render 502/503 error page!
+        function safeVerifiedReload() {
+            if (isSafeReloading) return;
+            isSafeReloading = true;
+            const url = new URL(window.location.href);
+            url.searchParams.set('v', Date.now());
+            const targetUrl = url.toString();
+
+            fetch(targetUrl, { method: 'GET', cache: 'no-store' })
+                .then(res => {
+                    if (res.ok) {
+                        return res.text().then(txt => {
+                            if (txt && txt.includes('playerContainer')) {
+                                window.location.replace(targetUrl);
+                            } else {
+                                isSafeReloading = false;
+                            }
+                        });
+                    } else {
+                        console.warn('[PLAYER] Server returned HTTP ' + res.status + ' during reload check. Staying safe in-page...');
+                        isSafeReloading = false;
+                    }
+                })
+                .catch(err => {
+                    console.warn('[PLAYER] Reload health check failed, staying safe in-page:', err);
+                    isSafeReloading = false;
+                });
+        }
+
         function connectWebSocket() {
+            if (wsReconnectTimer) {
+                clearTimeout(wsReconnectTimer);
+                wsReconnectTimer = null;
+            }
+            if (ws) {
+                try {
+                    ws.onopen = null;
+                    ws.onclose = null;
+                    ws.onerror = null;
+                    ws.onmessage = null;
+                    ws.close();
+                } catch (e) {}
+                ws = null;
+            }
+
             const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
             
             // Update diagnostic overlay Screen ID
@@ -643,23 +697,33 @@
             const wsUrl = `${proto}//${window.location.host}${prefixStr}/?screenId=${screenId}`;
             
             console.log(`Connecting to WebSocket at: ${wsUrl}`);
-            ws = new WebSocket(wsUrl);
+            try {
+                ws = new WebSocket(wsUrl);
+            } catch (e) {
+                wsReconnectTimer = setTimeout(connectWebSocket, 3000);
+                return;
+            }
 
             ws.onopen = () => {
                 console.log(`Player connected to server for screenId: ${screenId}`);
+                lastServerActivity = Date.now();
                 const diagWs = document.getElementById('diagWsStatus');
                 if (diagWs) {
                     diagWs.innerText = 'Connected';
                     diagWs.style.color = 'rgba(0, 255, 135, 0.5)';
                 }
-                if (disconnectTime && Date.now() - disconnectTime > 20000) {
-                    console.log('Connection was lost for more than 20s. Reloading page to ensure latest assets...');
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('v', Date.now());
-                    window.location.href = url.toString();
-                    return;
-                }
+                const wasLongDisconnect = disconnectTime && (Date.now() - disconnectTime > 20000);
                 disconnectTime = null;
+                // Immediately pull latest state in-place so the screen resumes right away
+                fetchState();
+                // If connection was down >20s (e.g. Render deploy), safely verify 200 OK before refreshing assets
+                if (wasLongDisconnect && !isPreview) {
+                    setTimeout(safeVerifiedReload, 4000);
+                }
+            };
+
+            ws.onerror = () => {
+                try { ws.close(); } catch (e) {}
             };
 
             ws.onclose = () => {
@@ -672,12 +736,34 @@
                 if (!disconnectTime) {
                     disconnectTime = Date.now();
                 }
-                setTimeout(connectWebSocket, 3000);
+                if (!wsReconnectTimer) {
+                    wsReconnectTimer = setTimeout(connectWebSocket, 3000);
+                }
             };
 
             ws.onmessage = (event) => {
-                const data = JSON.parse(event.data);
-                if (data.type === 'STATE_UPDATE') {
+                lastServerActivity = Date.now();
+                let data;
+                try {
+                    data = JSON.parse(event.data);
+                } catch (e) {
+                    return;
+                }
+
+                // Detect Render server restart via serverBootId and safely reload once server is healthy
+                if (data.serverBootId) {
+                    if (knownServerBootId && knownServerBootId !== data.serverBootId && !isPreview) {
+                        knownServerBootId = data.serverBootId;
+                        console.log('[PLAYER] Server restart detected. Scheduling safe verified reload...');
+                        setTimeout(safeVerifiedReload, 3000);
+                    } else if (!knownServerBootId) {
+                        knownServerBootId = data.serverBootId;
+                    }
+                }
+
+                if (data.type === 'PONG') {
+                    return;
+                } else if (data.type === 'STATE_UPDATE') {
                     if (data.screenConfig) {
                         applyDimensions(data.screenConfig.width, data.screenConfig.height);
                     }
@@ -686,13 +772,35 @@
                         prefetchMedia(data.state.playlist);
                     }
                 } else if (data.type === 'FORCE_RELOAD') {
-                    console.log('Received FORCE_RELOAD command. Reloading page...');
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('v', Date.now());
-                    window.location.href = url.toString();
+                    console.log('Received FORCE_RELOAD command. Performing safe verified reload...');
+                    safeVerifiedReload();
                 }
             };
         }
+
+        // WebSocket Heartbeat & Zombie Socket Detector (critical for Android TV WebView after Render deploys!)
+        setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                // If silent for >30s despite appearing OPEN, the socket is half-open/zombie -> force reconnect!
+                if (Date.now() - lastServerActivity > 30000) {
+                    console.warn('[PLAYER] Zombie WebSocket detected (>30s silent). Forcing reconnect & state refresh...');
+                    fetchState();
+                    connectWebSocket();
+                    return;
+                }
+                try {
+                    ws.send(JSON.stringify({ type: 'PING' }));
+                } catch (e) {
+                    connectWebSocket();
+                }
+            } else {
+                // While disconnected, keep polling HTTP state & ensure reconnect loop is alive
+                fetchState();
+                if (!wsReconnectTimer) {
+                    connectWebSocket();
+                }
+            }
+        }, 15000);
 
         function sendAction(type, payload = {}) {
             if (isPreview) return;

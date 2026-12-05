@@ -10,6 +10,7 @@ const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
 const PORT = process.env.PORT || 5000;
+const SERVER_BOOT_ID = Date.now().toString();
 
 // Determine the storage path (detecting Render persistent disk mounts)
 let uploadsDir = path.join(__dirname, 'public', 'uploads');
@@ -1057,6 +1058,7 @@ wss.on('connection', (ws, req) => {
         ws.send(JSON.stringify({ 
             type: 'STATE_UPDATE', 
             screenId, 
+            serverBootId: SERVER_BOOT_ID,
             state: screen,
             screenConfig: {
                 width: screen.width || 960,
@@ -1073,6 +1075,14 @@ wss.on('connection', (ws, req) => {
     ws.on('message', (messageString) => {
         try {
             const data = JSON.parse(messageString);
+
+            // Fast-path heartbeat PING/PONG (no disk write or global broadcast)
+            if (data.type === 'PING') {
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: 'PONG', serverBootId: SERVER_BOOT_ID, ts: Date.now() }));
+                }
+                return;
+            }
             
             // If the message is from Admin panel, it targets a specific screen
             const sid = (data.screenId || screenId).toLowerCase().trim().replace(/[^a-z0-9]/g, '');
