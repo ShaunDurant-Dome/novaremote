@@ -1070,6 +1070,25 @@
             }
         }
 
+        function getPlayerWindhoekNowStr() {
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Africa/Windhoek',
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', hour12: false
+            }).formatToParts(new Date());
+            const m = {};
+            parts.forEach(p => m[p.type] = p.value);
+            const hr = m.hour === '24' ? '00' : (m.hour || '00');
+            return `${m.year}-${(m.month || '01').padStart(2, '0')}-${(m.day || '01').padStart(2, '0')}T${hr.padStart(2, '0')}:${(m.minute || '00').padStart(2, '0')}`;
+        }
+
+        function isPlayerItemInWindow(it, nowStr) {
+            if (!it) return false;
+            if (it.scheduleStart && it.scheduleStart.trim() !== '' && nowStr < it.scheduleStart.trim()) return false;
+            if (it.scheduleEnd && it.scheduleEnd.trim() !== '' && nowStr >= it.scheduleEnd.trim()) return false;
+            return true;
+        }
+
         function updatePlayer(state) {
             currentState = state;
             
@@ -1079,7 +1098,7 @@
                 if (standbyEl) {
                     const nameSpan = document.getElementById('standbyScreenName');
                     if (nameSpan) nameSpan.innerText = (state && state.name) ? state.name : screenId;
-                    showSlideContainer(standbyEl, 'flex');
+                    showSlideContainer(standbyEl, 'flex', true);
                 }
                 return;
             } else {
@@ -1092,6 +1111,31 @@
             let activeIdx = state.currentIndex;
             if ((activeIdx < 0 || activeIdx >= state.playlist.length) && state.playlist.length > 0) {
                 activeIdx = 0;
+            }
+
+            // Client-side schedule safety guard: NEVER display an expired/not-yet-started slide!
+            const nowStr = getPlayerWindhoekNowStr();
+            if (state.playlist[activeIdx] && !isPlayerItemInWindow(state.playlist[activeIdx], nowStr)) {
+                let fallbackIdx = -1;
+                for (let step = 1; step <= state.playlist.length; step++) {
+                    const candidate = (activeIdx + step) % state.playlist.length;
+                    if (isPlayerItemInWindow(state.playlist[candidate], nowStr)) {
+                        fallbackIdx = candidate;
+                        break;
+                    }
+                }
+                if (fallbackIdx !== -1) {
+                    activeIdx = fallbackIdx;
+                } else {
+                    // Every item in the playlist is expired/scheduled for later -> show clean Dome Standby
+                    hideAllSlideContainers();
+                    if (standbyEl) {
+                        const nameSpan = document.getElementById('standbyScreenName');
+                        if (nameSpan) nameSpan.innerText = (state && state.name) ? state.name : screenId;
+                        showSlideContainer(standbyEl, 'flex', true);
+                    }
+                    return;
+                }
             }
             
             const item = (activeIdx >= 0 && activeIdx < state.playlist.length) 
@@ -1503,9 +1547,21 @@
                 if (!ws || ws.readyState !== WebSocket.OPEN) {
                     connectWebSocket();
                 }
-                pollState();
+                fetchState();
             }
         });
+
+        // Client-side 15-second schedule guard: re-evaluate active slide window locally so an expired slide drops off immediately
+        setInterval(() => {
+            if (currentState && currentState.playlist && currentState.playlist.length > 0) {
+                const idx = (currentState.currentIndex >= 0 && currentState.currentIndex < currentState.playlist.length) ? currentState.currentIndex : 0;
+                const it = currentState.playlist[idx];
+                if (it && (it.scheduleStart || it.scheduleEnd) && !isPlayerItemInWindow(it, getPlayerWindhoekNowStr())) {
+                    updatePlayer(currentState);
+                    if (!isPreview) sendAction('NEXT');
+                }
+            }
+        }, 15000);
 
         // Manage diagnostic overlay visibility (hide in preview, fade out in play mode)
         const diagOverlay = document.getElementById('diagOverlay');

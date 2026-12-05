@@ -1721,26 +1721,31 @@ setInterval(() => {
         }
 
         // Continuous Watchdog + Per-Item Expiry Check (Idea 2)
+        // Always enforce item schedule windows — even when paused or blacked out — so an expired event slide NEVER remains stuck on screen!
         for (let sid in state.screens) {
             const sc = state.screens[sid];
-            if (sc && sc.isPlaying && !sc.isBlackout && sc.playlist && sc.playlist.length > 0) {
+            if (sc && sc.playlist && sc.playlist.length > 0) {
                 const currentIdx = (sc.currentIndex >= 0 && sc.currentIndex < sc.playlist.length) ? sc.currentIndex : 0;
                 const currentItem = sc.playlist[currentIdx];
 
-                // If currently displaying item has expired or not yet started, advance immediately
                 if (currentItem && !isPlaylistItemActive(currentItem, nowDateTimeStr)) {
                     const nextValid = findNextActivePlaylistIndex(sc.playlist, currentIdx, 1, nowDateTimeStr);
                     if (nextValid !== -1 && nextValid !== currentIdx) {
-                        console.log(`[ITEM SCHEDULE] Skipping out-of-window item "${currentItem.name}" on "${sid}" -> index ${nextValid}`);
+                        console.log(`[ITEM SCHEDULE] Skipping expired/out-of-window item "${currentItem.name}" on "${sid}" -> index ${nextValid}`);
                         sc.currentIndex = nextValid;
                         stateChanged = true;
                         broadcastScreenState(sid);
-                        armScreenSlideTimer(sid);
+                        if (sc.isPlaying && !sc.isBlackout) {
+                            armScreenSlideTimer(sid);
+                        }
                         continue;
+                    } else if (nextValid === -1) {
+                        // All items in playlist are currently expired/outside their window: broadcast so player shows Standby instead of stale event
+                        broadcastScreenState(sid);
                     }
                 }
 
-                if (!screenSlideTimers[sid]) {
+                if (sc.isPlaying && !sc.isBlackout && !screenSlideTimers[sid]) {
                     if (currentItem && currentItem.type !== 'video') {
                         console.log(`[WATCHDOG] Re-arming inactive slide timer for screen "${sid}" on item "${currentItem.name}"`);
                         armScreenSlideTimer(sid);
