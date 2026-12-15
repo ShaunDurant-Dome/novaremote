@@ -92,9 +92,12 @@
                 </button>
             </nav>
 
-            <div class="sidebar-footer" style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem; margin-top: auto;">
-                <a href="/novaremote-player.apk" class="btn btn-secondary" style="width: 100%; justify-content: center; padding: 0.5rem; font-size: 0.78rem; border-color: rgba(255,123,0,0.3); color: var(--primary); text-decoration: none; display: flex; align-items: center; gap: 0.4rem;" download>
+            <div class="sidebar-footer" style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem; margin-top: auto; display: flex; flex-direction: column; gap: 0.45rem;">
+                <a href="/novaremote-player.apk" class="btn btn-secondary" style="width: 100%; justify-content: center; padding: 0.48rem; font-size: 0.76rem; border-color: rgba(255,123,0,0.3); color: var(--primary); text-decoration: none; display: flex; align-items: center; gap: 0.4rem;" download>
                     🤖 Download TV APK
+                </a>
+                <a href="/dome-legacy-kiosk.apk" class="btn btn-secondary" style="width: 100%; justify-content: center; padding: 0.48rem; font-size: 0.74rem; border-color: rgba(56,189,248,0.35); color: #38bdf8; text-decoration: none; display: flex; align-items: center; gap: 0.4rem;" download>
+                    📱 Legacy 4.2.2 APK
                 </a>
             </div>
         </aside>
@@ -559,16 +562,25 @@
                         </div>
                     </div>
 
-                    <!-- Create New Screen Card -->
+                    <!-- Rename & Create Screen Card -->
                     <div class="panel">
                         <div class="panel-header">
-                            <h2 class="panel-title">Add New Screen Target</h2>
+                            <h2 class="panel-title">Rename or Add Screen</h2>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Screen Key Name</label>
-                            <input type="text" id="newScreenId" class="input-text" placeholder="e.g. hall, lobby, bar">
+                            <label class="form-label" for="renameScreenInput">Display Name for Current Screen</label>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <input type="text" id="renameScreenInput" class="input-text" placeholder="e.g. Second Floor Display">
+                                <button type="button" class="btn btn-primary" style="white-space: nowrap; padding: 0.5rem 0.9rem; font-size: 0.82rem;" onclick="renameCurrentScreen()">✏️ Rename</button>
+                            </div>
                         </div>
-                        <button class="btn btn-primary" style="width: 100%; justify-content: center;" onclick="createNewScreen()">➕ Create Screen</button>
+                        <div style="border-top: 1px solid rgba(255,255,255,0.08); margin: 1.25rem 0; padding-top: 1.15rem;">
+                            <div class="form-group">
+                                <label class="form-label">Add New Screen Key Name</label>
+                                <input type="text" id="newScreenId" class="input-text" placeholder="e.g. secondfloor, hall, lobby">
+                            </div>
+                            <button class="btn btn-secondary" style="width: 100%; justify-content: center; border-color: rgba(255,123,0,0.4); color: #ff9f43;" onclick="createNewScreen()">➕ Create New Screen</button>
+                        </div>
                     </div>
                 </div>
 
@@ -849,6 +861,16 @@
             activeScreenId = sid;
             sendAction('PLAY', { index: -1 }); // Trigger server initialization of screen state
             input.value = '';
+        }
+
+        function renameCurrentScreen() {
+            const input = document.getElementById('renameScreenInput');
+            const newName = input ? input.value.trim() : '';
+            if (!newName) {
+                alert('Please enter a display name for this screen.');
+                return;
+            }
+            sendAction('RENAME_SCREEN', { name: newName });
         }
 
         function deleteCurrentScreen() {
@@ -1684,6 +1706,10 @@
             if (screenWEl) screenWEl.value = activeScreen.width !== undefined ? activeScreen.width : (state.screenConfig?.width || 960);
             if (screenHEl) screenHEl.value = activeScreen.height !== undefined ? activeScreen.height : (state.screenConfig?.height || 192);
             if (domeUrlEl) domeUrlEl.value = state.domeManagementApiUrl || '';
+            const renameEl = document.getElementById('renameScreenInput');
+            if (renameEl && document.activeElement !== renameEl) {
+                renameEl.value = activeScreen.name || '';
+            }
 
             // 5. Update Screen Controls & Playlists
             renderScreenControls(state, activeScreens);

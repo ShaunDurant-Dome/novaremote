@@ -1497,6 +1497,14 @@ wss.on('connection', (ws, req) => {
                     screen.lastScheduledState = null;
                     broadcastScreenState(sid);
                     break;
+                case 'RENAME_SCREEN':
+                    if (data.name && typeof data.name === 'string' && data.name.trim()) {
+                        screen.name = data.name.trim();
+                        saveState();
+                        broadcastScreenState(sid);
+                        broadcastGlobalState();
+                    }
+                    break;
                 case 'DELETE_SCREEN':
                     // Prevent deleting default screen
                     const delId = data.id || data.targetScreenId;
