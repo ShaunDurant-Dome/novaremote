@@ -736,7 +736,35 @@
   </aside>
 
   <!-- MAIN WORKSPACE -->
-  <main class="main" id="mainArea"></main>
+  <main class="main" id="mainArea">
+    <!-- PERSISTENT LIVE SCREEN VIEW (KEEPS PREVIEW IFRAME ALIVE WITH ZERO FLICKER!) -->
+    <div id="liveViewRoot" style="display:flex;flex-direction:column;gap:18px;">
+      <div id="liveHeaderMount"></div>
+      <div id="liveLoopMount"></div>
+      <div class="split-live">
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+            <div class="preview-box">
+              <span class="aspect-pill" id="liveAspectPill">Live Preview</span>
+              <button class="zoom-pill" onclick="openZoomModal()">🔍 Full Size</button>
+              <div class="preview-bezel bezel-tv" id="livePreviewBezel">
+                <iframe id="screenPreviewIframe" src="about:blank"></iframe>
+              </div>
+            </div>
+            <div id="livePlaybackMount" style="width:100%;"></div>
+          </div>
+          <div id="liveSpotifyMount"></div>
+          <div id="liveScenesMount"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div id="livePlaylistMount"></div>
+          <div id="liveTickerMount"></div>
+        </div>
+      </div>
+    </div>
+    <!-- OTHER TABS (GYM MANAGER, EVENT SCHEDULER, SETTINGS) -->
+    <div id="otherTabsRoot" style="display:none;flex-direction:column;gap:18px;"></div>
+  </main>
 
   <!-- MOBILE BOTTOM NAV -->
   <nav class="mobile-bottom-nav">
@@ -965,7 +993,7 @@ function hasSpotifyLinkedForScreen(sid, sc) {
 // ═══════════════════════════════════════════════════════════
 function renderSidebarAndMobile() {
   if (!globalState || !globalState.screens) return;
-  const entries = Object.entries(globalState.screens);
+  const entries = Object.entries(globalState.screens).filter(([sid]) => sid !== 'admin');
 
   document.getElementById('sidebarScreens').innerHTML = entries.map(([sid, sc]) => {
     const active = sid === activeScreenId ? 'active' : '';
@@ -1033,27 +1061,38 @@ window.addEventListener('resize', () => {
 // RENDER MAIN WORKSPACE
 // ═══════════════════════════════════════════════════════════
 function renderMain() {
-  const main = document.getElementById('mainArea');
+  const liveRoot = document.getElementById('liveViewRoot');
+  const otherRoot = document.getElementById('otherTabsRoot');
   if (!globalState || !globalState.screens) {
-    main.innerHTML = `<div class="card">Loading NovaRemote screens...</div>`;
+    if (liveRoot) liveRoot.style.display = 'none';
+    if (otherRoot) {
+      otherRoot.style.display = 'flex';
+      otherRoot.innerHTML = `<div class="card">Loading NovaRemote screens...</div>`;
+    }
     return;
   }
   const sc = globalState.screens[activeScreenId];
   if (!sc) return;
 
   if (activeTab === 'live') {
-    renderLiveTab(main, sc);
-  } else if (activeTab === 'gym') {
-    renderGymTab(main);
-  } else if (activeTab === 'events') {
-    renderEventsTab(main);
+    if (liveRoot) liveRoot.style.display = 'flex';
+    if (otherRoot) otherRoot.style.display = 'none';
+    renderLiveTab(sc);
   } else {
-    renderSettingsTab(main, sc);
+    if (liveRoot) liveRoot.style.display = 'none';
+    if (otherRoot) otherRoot.style.display = 'flex';
+    if (activeTab === 'gym') {
+      renderGymTab(otherRoot);
+    } else if (activeTab === 'events') {
+      renderEventsTab(otherRoot);
+    } else {
+      renderSettingsTab(otherRoot, sc);
+    }
   }
 }
 
-// ── 1. SCREEN & ROTATION TAB ────────────────────────────────
-function renderLiveTab(main, sc) {
+// ── 1. SCREEN & ROTATION TAB (ZERO-FLICKER PERSISTENT IFRAME!) ──
+function renderLiveTab(sc) {
   const shape = getScreenShape(activeScreenId, sc);
   const w = sc.width || (shape === 'wide' ? 960 : (shape === 'vertical' ? 1080 : 1920));
   const h = sc.height || (shape === 'wide' ? 192 : (shape === 'vertical' ? 1920 : 1080));
@@ -1068,7 +1107,20 @@ function renderLiveTab(main, sc) {
   const fullPlayerUrl = `${prefixStr}/player.html?screenId=${encodeURIComponent(activeScreenId)}&width=${w}&height=${h}`;
   const isGym = isGymScreen(activeScreenId, sc);
 
-  main.innerHTML = `
+  // 1. Update persistent iframe ONLY when screenId actually changes (ZERO reload/flicker!)
+  const pill = document.getElementById('liveAspectPill');
+  if (pill) pill.textContent = shapeLabel;
+  const bezel = document.getElementById('livePreviewBezel');
+  if (bezel) bezel.className = `preview-bezel ${bezelCls}`;
+  const iframe = document.getElementById('screenPreviewIframe');
+  if (iframe && iframe.dataset.screenId !== activeScreenId) {
+    iframe.dataset.screenId = activeScreenId;
+    iframe.src = playerUrl;
+  }
+  setTimeout(() => scaleIframeInBezel('livePreviewBezel', 'screenPreviewIframe', w, h), 20);
+
+  // 2. Header
+  document.getElementById('liveHeaderMount').innerHTML = `
     <div class="header-row">
       <div>
         <div class="h-title">${esc(sc.name || activeScreenId)}</div>
@@ -1083,9 +1135,10 @@ function renderLiveTab(main, sc) {
         <a href="${fullPlayerUrl}" target="_blank" class="btn btn-sm">📺 Open TV</a>
         <button class="btn btn-sm" onclick="sendAction('FORCE_RELOAD');showToast('Reload signal sent!')">🔄 Reload</button>
       </div>
-    </div>
+    </div>`;
 
-    <!-- VISUAL ROTATION FLOW STRIP -->
+  // 3. Rotation Loop Strip
+  document.getElementById('liveLoopMount').innerHTML = `
     <div class="loop-banner">
       <div>
         <div style="font-size:12px;font-weight:800;color:var(--navy);margin-bottom:6px;">🔁 What Shows on This Screen (Loops Automatically)</div>
@@ -1101,144 +1154,126 @@ function renderLiveTab(main, sc) {
         </div>
       </div>
       ${shape !== 'vertical' && activeScreenId !== 'default' ? `<button class="btn btn-sm btn-soft" onclick="setScreenPreset(1080,1920)">▯ Switch to Vertical (9:16)</button>` : ''}
+    </div>`;
+
+  // 4. Playback Controls
+  document.getElementById('livePlaybackMount').innerHTML = `
+    <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:center;width:100%;">
+      <button class="btn btn-sm" onclick="sendAction('PREV',{force:true})">⏮ Prev</button>
+      <button class="btn btn-sm ${sc.isPlaying ? 'btn-primary' : ''}" onclick="togglePlay()">${sc.isPlaying ? '⏸ Pause' : '▶ Play'}</button>
+      <button class="btn btn-sm" onclick="sendAction('NEXT',{force:true})">Next ⏭</button>
+      <button class="btn btn-sm btn-danger ${sc.isBlackout ? 'active' : ''}" onclick="toggleBlackout()">🌑 ${sc.isBlackout ? 'Exit Blackout' : 'Blackout'}</button>
     </div>
+    ${hasVideo ? `
+      <div style="width:100%;display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);">
+        <span>🔊 Video Volume</span>
+        <input type="range" min="0" max="1" step="0.05" value="${sc.volume != null ? sc.volume : 1}" style="flex:1;" oninput="sendAction('SET_VOLUME',{volume:parseFloat(this.value)})"/>
+        <strong>${Math.round((sc.volume != null ? sc.volume : 1) * 100)}%</strong>
+      </div>
+    ` : ''}`;
 
-    <div class="split-live">
-      <!-- LEFT COLUMN: TRUE-ASPECT LIVE PREVIEW + CONTROLS + SCREEN-SMART SPOTIFY -->
-      <div style="display:flex;flex-direction:column;gap:16px;">
-        <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:14px;">
-          <div class="preview-box">
-            <span class="aspect-pill">${shapeLabel}</span>
-            <button class="zoom-pill" onclick="openZoomModal()">🔍 Full Size</button>
-            <div class="preview-bezel ${bezelCls}" id="livePreviewBezel">
-              <iframe id="screenPreviewIframe" src="${playerUrl}"></iframe>
-            </div>
-          </div>
-
-          <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:center;width:100%;">
-            <button class="btn btn-sm" onclick="sendAction('PREV',{force:true})">⏮ Prev</button>
-            <button class="btn btn-sm ${sc.isPlaying ? 'btn-primary' : ''}" onclick="togglePlay()">${sc.isPlaying ? '⏸ Pause' : '▶ Play'}</button>
-            <button class="btn btn-sm" onclick="sendAction('NEXT',{force:true})">Next ⏭</button>
-            <button class="btn btn-sm btn-danger ${sc.isBlackout ? 'active' : ''}" onclick="toggleBlackout()">🌑 ${sc.isBlackout ? 'Exit Blackout' : 'Blackout'}</button>
-          </div>
-
-          ${hasVideo ? `
-            <div style="width:100%;display:flex;align-items:center;gap:10px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);">
-              <span>🔊 Video Volume</span>
-              <input type="range" min="0" max="1" step="0.05" value="${sc.volume != null ? sc.volume : 1}" style="flex:1;" oninput="sendAction('SET_VOLUME',{volume:parseFloat(this.value)})"/>
-              <strong>${Math.round((sc.volume != null ? sc.volume : 1) * 100)}%</strong>
-            </div>
-          ` : ''}
-        </div>
-
-        <!-- SCREEN-SMART SPOTIFY CARD (ONLY SHOWN ON SCREENS WITH SPOTIFY LINKED!) -->
-        ${showSpotify ? `
-          <div class="card" id="smartSpotifyCard">
-            <div class="card-head" style="margin-bottom:10px;">
-              <div class="card-title">🎵 Venue Music (Spotify)</div>
-              <span class="badge-live">LINKED</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-              <img id="spArt" src="${esc(spotifyTrackInfo.art)}" style="width:46px;height:46px;border-radius:8px;object-fit:cover;display:${spotifyTrackInfo.art ? 'block' : 'none'};background:#0b1120;"/>
-              <div style="min-width:0;flex:1;">
-                <div id="spTrack" style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(spotifyTrackInfo.name)}</div>
-                <div id="spArtist" style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(spotifyTrackInfo.artist)}</div>
-              </div>
-            </div>
-            <div style="display:flex;gap:6px;margin-bottom:10px;">
-              <button class="btn btn-sm" style="flex:1;" onclick="spotifyAction('previous')">⏮</button>
-              <button class="btn btn-sm btn-primary" style="flex:2;" id="btnSpPlay" onclick="spotifyAction('toggle')">${spotifyIsPlaying ? '⏸ Pause' : '▶ Play'}</button>
-              <button class="btn btn-sm" style="flex:1;" onclick="spotifyAction('next')">⏭</button>
-            </div>
-            <div class="field">
-              <label>Playback Device</label>
-              <select id="spDeviceSel" class="input" style="font-size:12px;" onchange="spotifyTransferPlayback(this.value)">
-                ${spotifyTrackInfo.devices.length ? spotifyTrackInfo.devices.map(d => `<option value="${esc(d.id)}" ${d.is_active?'selected':''}>${esc(d.name)}${d.is_active?' (Active)':''}</option>`).join('') : '<option>Checking Spotify devices...</option>'}
-              </select>
-            </div>
-          </div>
-        ` : ''}
-
-        <!-- SAVED SCENES (QUICK GO LIVE) -->
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <div class="card-title">⚡ Saved Scenes (1-Tap GO LIVE)</div>
-              <div class="card-note">Switch this screen instantly to a saved playlist</div>
-            </div>
-            <button class="btn btn-sm btn-soft" onclick="saveCurrentPlaylistAsScene()">💾 Save Current</button>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:7px;">
-            ${(globalState.savedPlaylists || []).length ? globalState.savedPlaylists.map(sp => `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--border);">
-                <div style="min-width:0;">
-                  <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(sp.name)}</div>
-                  <div style="font-size:11px;color:var(--muted);">${(sp.playlist || []).length} slide(s)</div>
-                </div>
-                <div style="display:flex;gap:5px;flex-shrink:0;">
-                  <button class="btn btn-sm btn-orange" onclick="goLiveScene('${esc(sp.name)}')">GO LIVE</button>
-                  <button class="btn btn-sm" title="Delete saved scene" onclick="deleteSavedScene('${esc(sp.name)}')">🗑️</button>
-                </div>
-              </div>
-            `).join('') : '<div style="font-size:12px;color:var(--muted);">No saved scenes yet.</div>'}
-          </div>
+  // 5. Screen-Smart Spotify Card
+  document.getElementById('liveSpotifyMount').innerHTML = showSpotify ? `
+    <div class="card" id="smartSpotifyCard">
+      <div class="card-head" style="margin-bottom:10px;">
+        <div class="card-title">🎵 Venue Music (Spotify)</div>
+        <span class="badge-live">LINKED</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+        <img id="spArt" src="${esc(spotifyTrackInfo.art)}" style="width:46px;height:46px;border-radius:8px;object-fit:cover;display:${spotifyTrackInfo.art ? 'block' : 'none'};background:#0b1120;"/>
+        <div style="min-width:0;flex:1;">
+          <div id="spTrack" style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(spotifyTrackInfo.name)}</div>
+          <div id="spArtist" style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(spotifyTrackInfo.artist)}</div>
         </div>
       </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <button class="btn btn-sm" style="flex:1;" onclick="spotifyAction('previous')">⏮</button>
+        <button class="btn btn-sm btn-primary" style="flex:2;" id="btnSpPlay" onclick="spotifyAction('toggle')">${spotifyIsPlaying ? '⏸ Pause' : '▶ Play'}</button>
+        <button class="btn btn-sm" style="flex:1;" onclick="spotifyAction('next')">⏭</button>
+      </div>
+      <div class="field">
+        <label>Playback Device</label>
+        <select id="spDeviceSel" class="input" style="font-size:12px;" onchange="spotifyTransferPlayback(this.value)">
+          ${spotifyTrackInfo.devices.length ? spotifyTrackInfo.devices.map(d => `<option value="${esc(d.id)}" ${d.is_active?'selected':''}>${esc(d.name)}${d.is_active?' (Active)':''}</option>`).join('') : '<option>Checking Spotify devices...</option>'}
+        </select>
+      </div>
+    </div>` : '';
 
-      <!-- RIGHT COLUMN: PLAYLIST SLIDES + INLINE TICKER -->
-      <div style="display:flex;flex-direction:column;gap:16px;">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <div class="card-title">Slides on This Screen (${playlist.length})</div>
-              <div class="card-note">Click any slide to show it now, toggle ON/OFF, set seconds, or edit text inline.</div>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${isGym ? `<button class="btn btn-sm btn-soft" onclick="addAllFourGymSlides()">🏋️ Add All 4 Gym Screens</button>` : ''}
-              <button class="btn btn-sm btn-orange" onclick="openAddModal('templates')">➕ Add Slide</button>
-            </div>
-          </div>
-
-          ${playlist.length === 0 ? `
-            <div style="text-align:center;padding:34px 16px;border:2px dashed var(--border-strong);border-radius:14px;color:var(--muted);">
-              <div style="font-size:28px;margin-bottom:8px;">📺</div>
-              <div style="font-weight:800;color:var(--text);">This screen is empty</div>
-              <div style="font-size:12.5px;margin:4px 0 14px;">Add your Gym templates, a Welcome Sign, or upload posters &amp; videos.</div>
-              <button class="btn btn-orange" onclick="openAddModal('templates')">➕ Add First Slide</button>
-            </div>
-          ` : playlist.map((item, idx) => renderPlaylistSlideCard(item, idx, sc, shape)).join('')}
+  // 6. Saved Scenes
+  document.getElementById('liveScenesMount').innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">⚡ Saved Scenes (1-Tap GO LIVE)</div>
+          <div class="card-note">Switch this screen instantly to a saved playlist</div>
         </div>
-
-        <!-- COMPACT SCROLLING TICKER CARD (NO SEPARATE TAB NEEDED!) -->
-        <div class="card">
-          <div class="card-head" style="margin-bottom:${sc.ticker?.enabled ? '12px' : '0'};">
-            <div>
-              <div class="card-title">💬 Scrolling Ticker Banner</div>
-              <div class="card-note">Optional scrolling text strip along the bottom of this screen</div>
+        <button class="btn btn-sm btn-soft" onclick="saveCurrentPlaylistAsScene()">💾 Save Current</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        ${(globalState.savedPlaylists || []).length ? globalState.savedPlaylists.map(sp => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--border);">
+            <div style="min-width:0;">
+              <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(sp.name)}</div>
+              <div style="font-size:11px;color:var(--muted);">${(sp.playlist || []).length} slide(s)</div>
             </div>
-            <button class="switch ${sc.ticker?.enabled ? 'on' : ''}" onclick="toggleTickerEnabled()"></button>
+            <div style="display:flex;gap:5px;flex-shrink:0;">
+              <button class="btn btn-sm btn-orange" onclick="goLiveScene('${esc(sp.name)}')">GO LIVE</button>
+              <button class="btn btn-sm" title="Delete saved scene" onclick="deleteSavedScene('${esc(sp.name)}')">🗑️</button>
+            </div>
           </div>
-          ${sc.ticker?.enabled ? `
-            <div class="field-grid">
-              <div class="field" style="grid-column:1 / -1;"><label>Banner Text</label><input class="input" id="tickerTextInp" value="${esc(sc.ticker.text || '')}" onchange="saveTickerFields()"/></div>
-              <div class="field"><label>Speed (1–10)</label><input type="number" min="1" max="10" class="input" id="tickerSpeedInp" value="${sc.ticker.speed || 5}" onchange="saveTickerFields()"/></div>
-              <div class="field"><label>Text Color</label><input type="color" class="input" style="height:38px;padding:3px;" id="tickerColorInp" value="${sc.ticker.color || '#ffffff'}" onchange="saveTickerFields()"/></div>
-              <div class="field"><label>Font Size</label>
-                <select class="input" id="tickerSizeInp" onchange="saveTickerFields()">
-                  <option value="small" ${sc.ticker.fontSize==='small'?'selected':''}>Small</option>
-                  <option value="medium" ${!sc.ticker.fontSize || sc.ticker.fontSize==='medium'?'selected':''}>Medium</option>
-                  <option value="large" ${sc.ticker.fontSize==='large'?'selected':''}>Large</option>
-                  <option value="xlarge" ${sc.ticker.fontSize==='xlarge'?'selected':''}>Extra Large</option>
-                </select>
-              </div>
-            </div>
-          ` : ''}
+        `).join('') : '<div style="font-size:12px;color:var(--muted);">No saved scenes yet.</div>'}
+      </div>
+    </div>`;
+
+  // 7. Playlist Slides
+  document.getElementById('livePlaylistMount').innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Slides on This Screen (${playlist.length})</div>
+          <div class="card-note">Click any slide to show it now, toggle ON/OFF, set seconds, or edit text inline.</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${isGym ? `<button class="btn btn-sm btn-soft" onclick="addAllFourGymSlides()">🏋️ Add All 4 Gym Screens</button>` : ''}
+          <button class="btn btn-sm btn-orange" onclick="openAddModal('templates')">➕ Add Slide</button>
         </div>
       </div>
-    </div>
-  `;
+      ${playlist.length === 0 ? `
+        <div style="text-align:center;padding:34px 16px;border:2px dashed var(--border-strong);border-radius:14px;color:var(--muted);">
+          <div style="font-size:28px;margin-bottom:8px;">📺</div>
+          <div style="font-weight:800;color:var(--text);">This screen is empty</div>
+          <div style="font-size:12.5px;margin:4px 0 14px;">Add your Gym templates, a Welcome Sign, or upload posters &amp; videos.</div>
+          <button class="btn btn-orange" onclick="openAddModal('templates')">➕ Add First Slide</button>
+        </div>
+      ` : playlist.map((item, idx) => renderPlaylistSlideCard(item, idx, sc, shape)).join('')}
+    </div>`;
 
-  setTimeout(() => scaleIframeInBezel('livePreviewBezel', 'screenPreviewIframe', w, h), 30);
+  // 8. Scrolling Ticker
+  document.getElementById('liveTickerMount').innerHTML = `
+    <div class="card">
+      <div class="card-head" style="margin-bottom:${sc.ticker?.enabled ? '12px' : '0'};">
+        <div>
+          <div class="card-title">💬 Scrolling Ticker Banner</div>
+          <div class="card-note">Optional scrolling text strip along the bottom of this screen</div>
+        </div>
+        <button class="switch ${sc.ticker?.enabled ? 'on' : ''}" onclick="toggleTickerEnabled()"></button>
+      </div>
+      ${sc.ticker?.enabled ? `
+        <div class="field-grid">
+          <div class="field" style="grid-column:1 / -1;"><label>Banner Text</label><input class="input" id="tickerTextInp" value="${esc(sc.ticker.text || '')}" onchange="saveTickerFields()"/></div>
+          <div class="field"><label>Speed (1–10)</label><input type="number" min="1" max="10" class="input" id="tickerSpeedInp" value="${sc.ticker.speed || 5}" onchange="saveTickerFields()"/></div>
+          <div class="field"><label>Text Color</label><input type="color" class="input" style="height:38px;padding:3px;" id="tickerColorInp" value="${sc.ticker.color || '#ffffff'}" onchange="saveTickerFields()"/></div>
+          <div class="field"><label>Font Size</label>
+            <select class="input" id="tickerSizeInp" onchange="saveTickerFields()">
+              <option value="small" ${sc.ticker.fontSize==='small'?'selected':''}>Small</option>
+              <option value="medium" ${!sc.ticker.fontSize || sc.ticker.fontSize==='medium'?'selected':''}>Medium</option>
+              <option value="large" ${sc.ticker.fontSize==='large'?'selected':''}>Large</option>
+              <option value="xlarge" ${sc.ticker.fontSize==='xlarge'?'selected':''}>Extra Large</option>
+            </select>
+          </div>
+        </div>
+      ` : ''}
+    </div>`;
 }
 
 function renderPlaylistSlideCard(item, idx, sc, shape) {

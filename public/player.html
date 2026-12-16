@@ -128,6 +128,66 @@
             from { opacity: 0.55; }
             to { opacity: 1; }
         }
+        /* ── PORTRAIT (9:16) STACKED OVERRIDES FOR EXISTING SLIDES ── */
+        #playerContainer.layout-portrait .live-info-slide-layout {
+            flex-direction: column !important;
+            justify-content: space-evenly !important;
+            align-items: center !important;
+            padding: 80px 60px !important;
+            gap: 40px !important;
+            text-align: center !important;
+        }
+        #playerContainer.layout-portrait .live-info-col {
+            width: 100% !important;
+            max-width: none !important;
+            justify-content: center !important;
+            align-items: center !important;
+        }
+        #playerContainer.layout-portrait .live-info-logo {
+            max-width: 560px !important;
+            width: 65% !important;
+            height: auto !important;
+        }
+        #playerContainer.layout-portrait .live-info-time {
+            font-size: 130px !important;
+            line-height: 1.05 !important;
+            white-space: nowrap !important;
+        }
+        #playerContainer.layout-portrait .live-info-date {
+            font-size: 38px !important;
+            margin-top: 18px !important;
+            letter-spacing: 3px !important;
+        }
+        #playerContainer.layout-portrait .live-info-card {
+            padding: 46px 76px !important;
+            border-radius: 36px !important;
+            min-width: 60% !important;
+        }
+        #playerContainer.layout-portrait .live-info-temp-label {
+            font-size: 32px !important;
+            letter-spacing: 5px !important;
+            margin-bottom: 12px !important;
+        }
+        #playerContainer.layout-portrait .live-info-temp-val {
+            font-size: 120px !important;
+        }
+        #playerContainer.layout-portrait .live-info-temp-unit {
+            font-size: 64px !important;
+        }
+        #playerContainer.layout-portrait .coastal-weather-slide-layout {
+            flex-direction: column !important;
+            justify-content: space-evenly !important;
+            padding: 70px 55px !important;
+            gap: 36px !important;
+        }
+        #playerContainer.layout-portrait .coastal-col {
+            width: 100% !important;
+            align-items: center !important;
+        }
+        #playerContainer.layout-portrait .coastal-metrics-col {
+            width: 100% !important;
+            gap: 24px !important;
+        }
     </style>
 </head>
 <body class="player-body">
@@ -426,6 +486,11 @@
             }
 
             const tempContainer = document.getElementById('tempContainer');
+            if (hVal > wVal && hVal >= 500) {
+                container.classList.add('layout-portrait');
+            } else {
+                container.classList.remove('layout-portrait');
+            }
             if (hVal >= 500) {
                 if (tempContainer) {
                     if (wVal >= hVal) {
