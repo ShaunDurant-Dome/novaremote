@@ -649,6 +649,15 @@ let lastKnownTemps = { outdoor: 21.0, mainHall: 22.0 };
 // Dynamic on-the-fly 720x1280 opaque JPEG (and optional PNG) endpoint for legacy Android 4.2.2 screens (low RAM, zero APK reinstall!)
 app.get('/uploads/:filename', (req, res, next) => {
     const fn = req.params.filename || '';
+    const valdMatch = fn.match(/^vald_legacy_f([0-2])\.jpg$/);
+    if (valdMatch) {
+        const valdFile = path.join(__dirname, 'public', 'vald_legacy', fn);
+        if (fs.existsSync(valdFile)) {
+            res.setHeader('Content-Type', 'image/jpeg');
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            return res.sendFile(valdFile);
+        }
+    }
     const m = fn.match(/^gym_render_(gym_(?:hub|schedule|spotlight|essentials))_p(\d+)_([a-f0-9]+)\.(jpg|png)$/);
     if (!m || !gymRenderer) return next();
     try {
@@ -790,19 +799,29 @@ refreshDomeManagementTemps();
 // REST Endpoints
 app.get('/api/state', (req, res) => {
     const ua = String(req.headers['user-agent'] || '');
-    const isLegacyKioskV13 = ua.includes('NovaRemoteLegacyKiosk/1.1') && !ua.includes('v1.5');
-    if (isLegacyKioskV13 && gymRenderer && state.screens) {
+    const isLegacyKioskV13 = ua.includes('NovaRemoteLegacyKiosk/1.1') && !ua.includes('v1.5') && !ua.includes('v1.6');
+    const needsLegacyVideoFallback = ua.includes('NovaRemoteLegacyKiosk/1.1') && !ua.includes('v1.6');
+    if ((isLegacyKioskV13 || needsLegacyVideoFallback) && gymRenderer && state.screens) {
         const clonedScreens = {};
+        const valdFrameIdx = Math.floor(Date.now() / 5000) % 3;
         for (const sid in state.screens) {
             const sc = state.screens[sid];
             const pl = Array.isArray(sc.playlist) ? sc.playlist.map(item => {
                 if (!item) return item;
                 let out = item;
-                if (GYM_SLIDE_TYPES.has(item.type)) {
+                if (isLegacyKioskV13 && GYM_SLIDE_TYPES.has(item.type)) {
                     out = {
                         ...item,
                         type: 'image',
                         filename: gymRenderer.getGymRenderFilename(item.type, state.gymConfig, lastKnownTemps)
+                    };
+                } else if (needsLegacyVideoFallback && item.type === 'video' && String(item.name || '').toLowerCase().includes('vald')) {
+                    // Legacy APK <= v1.5 stored cached videos in private getCacheDir() (EACCES for Android 4.2.2 mediaserver).
+                    // Serve 3 crisp 720x1280 animated keyframes cleanly via ImageView (zero black screen, zero APK reinstall!)
+                    out = {
+                        ...item,
+                        type: 'image',
+                        filename: `vald_legacy_f${valdFrameIdx}.jpg`
                     };
                 }
                 if (out.enabled === false) {
