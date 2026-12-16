@@ -188,6 +188,42 @@
             width: 100% !important;
             gap: 24px !important;
         }
+        /* ── LIVE ANIMATED BACKGROUNDS FOR LIVE_INFO SLIDES (MATCHES ANDROID 4.2.2 TEMPVIEW!) ── */
+        #liveInfoContainer {
+            position: relative;
+            overflow: hidden;
+        }
+        #liveInfoContainer > .live-info-col {
+            position: relative;
+            z-index: 2;
+        }
+        #liveInfoAnimLayer {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        @keyframes liEmberFloat {
+            0% { transform: translateY(0) scale(0.8); opacity: 0; }
+            20% { opacity: 0.9; }
+            80% { opacity: 0.7; }
+            100% { transform: translateY(-900px) scale(1.25); opacity: 0; }
+        }
+        @keyframes liLaserSweep {
+            0% { transform: rotate(-28deg) translateX(-180px); opacity: 0.45; }
+            50% { opacity: 0.95; }
+            100% { transform: rotate(-28deg) translateX(260px); opacity: 0.45; }
+        }
+        @keyframes liGridScroll {
+            0% { background-position: 0 0, 0 0; }
+            100% { background-position: 0 72px, 72px 0; }
+        }
+        @keyframes liOrbPulse {
+            0% { transform: translate(-10%, -8%) scale(1); opacity: 0.55; }
+            50% { transform: translate(12%, 10%) scale(1.2); opacity: 0.85; }
+            100% { transform: translate(-10%, -8%) scale(1); opacity: 0.55; }
+        }
     </style>
 </head>
 <body class="player-body">
@@ -340,6 +376,7 @@
 
         <!-- Live Clock & Outdoor Temp Slide (Big LED / TV) -->
         <div id="liveInfoContainer" class="live-info-slide-layout" style="display: none;">
+            <div id="liveInfoAnimLayer"></div>
             <!-- Logo Column -->
             <div id="liveInfoLogoCol" class="live-info-col info-logo-col">
                 <img src="/logo_white.png" class="live-info-logo" alt="The Dome">
@@ -1733,6 +1770,49 @@
             if (activeGymSlideType) renderGymSlide(activeGymSlideType);
         }, 8000);
 
+        let lastLiveInfoAnimTheme = '';
+        function renderLiveInfoAnimLayer(theme) {
+            const layer = document.getElementById('liveInfoAnimLayer');
+            if (!layer) return;
+            const t = String(theme || 'gym_motion').toLowerCase().replace(/-/g, '_');
+            if (lastLiveInfoAnimTheme === t && layer.innerHTML) return;
+            lastLiveInfoAnimTheme = t;
+
+            if (t === 'gym_carbon') {
+                let dots = '';
+                for (let i = 0; i < 24; i++) {
+                    const left = (i * 4.3 + (i % 3) * 1.7) % 98;
+                    const size = 8 + (i % 5) * 4;
+                    const dur = 6 + (i % 6) * 1.6;
+                    const delay = -(i * 0.7);
+                    const col = i % 3 === 0 ? '#38bdf8' : '#ff7b00';
+                    dots += `<div style="position:absolute;bottom:-40px;left:${left}%;width:${size}px;height:${size}px;border-radius:50%;background:${col};box-shadow:0 0 ${size * 2.5}px ${col};animation:liEmberFloat ${dur}s linear ${delay}s infinite;"></div>`;
+                }
+                layer.innerHTML = `<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 85%,rgba(255,123,0,0.2),transparent 60%),linear-gradient(180deg,#080d18,#0c1528);"></div>${dots}`;
+            } else if (t === 'gym_laser') {
+                layer.innerHTML = `
+                    <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(255,123,0,0.16),transparent 65%),linear-gradient(180deg,#070b14,#0b1326);"></div>
+                    <div style="position:absolute;top:-20%;left:15%;width:10px;height:140%;background:linear-gradient(180deg,transparent,#ff7b00,#ffd099,#ff7b00,transparent);box-shadow:0 0 36px #ff7b00;animation:liLaserSweep 5.5s ease-in-out infinite alternate;"></div>
+                    <div style="position:absolute;top:-20%;left:55%;width:8px;height:140%;background:linear-gradient(180deg,transparent,#38bdf8,#e0f2fe,#2563eb,transparent);box-shadow:0 0 34px #38bdf8;animation:liLaserSweep 7s ease-in-out -2s infinite alternate-reverse;"></div>
+                    <div style="position:absolute;top:-20%;left:82%;width:10px;height:140%;background:linear-gradient(180deg,transparent,#ff7b00,#ffd099,#ff7b00,transparent);box-shadow:0 0 36px #ff7b00;animation:liLaserSweep 6.2s ease-in-out -3.5s infinite alternate;"></div>`;
+            } else if (t === 'gym_grid') {
+                layer.innerHTML = `
+                    <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,rgba(56,189,248,0.22),transparent 60%),linear-gradient(180deg,#081224,#050912);"></div>
+                    <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(56,189,248,0.16) 2px,transparent 2px),linear-gradient(90deg,rgba(255,123,0,0.12) 2px,transparent 2px);background-size:72px 72px;animation:liGridScroll 4s linear infinite;"></div>`;
+            } else if (t === 'gym_waves' || t === 'gym_motion' || t === 'ocean_motion') {
+                const c1 = t === 'ocean_motion' ? '#0ea5e9' : '#38bdf8';
+                const c2 = t === 'ocean_motion' ? '#38bdf8' : '#ff7b00';
+                layer.innerHTML = `
+                    <div style="position:absolute;inset:0;background:linear-gradient(170deg,#0b1d3a,#061022);"></div>
+                    <div style="position:absolute;top:12%;left:10%;width:75%;height:42%;border-radius:50%;background:radial-gradient(circle,${c1}44,transparent 70%);filter:blur(40px);animation:liOrbPulse 7s ease-in-out infinite;"></div>
+                    <div style="position:absolute;bottom:10%;right:8%;width:75%;height:42%;border-radius:50%;background:radial-gradient(circle,${c2}44,transparent 70%);filter:blur(40px);animation:liOrbPulse 9s ease-in-out -3s infinite reverse;"></div>
+                    <div class="gym-arc gym-arc-1" style="top:46%;border-top-color:${c1};"></div>
+                    <div class="gym-arc gym-arc-2" style="top:54%;border-top-color:${c2};"></div>`;
+            } else {
+                layer.innerHTML = `<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 25%,rgba(37,99,235,0.28),transparent 65%),linear-gradient(180deg,#0c2348,#07142b);"></div>`;
+            }
+        }
+
         function updatePlayer(state) {
             currentState = state;
             
@@ -1909,6 +1989,7 @@
                         });
                         const theme = item.bgTheme || 'gym_motion';
                         liveInfoEl.classList.add(`theme-${theme}`);
+                        renderLiveInfoAnimLayer(theme);
 
                         const logoCol = document.getElementById('liveInfoLogoCol');
                         const clockCol = document.getElementById('liveInfoClockCol');
