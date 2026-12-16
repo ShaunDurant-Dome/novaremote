@@ -799,8 +799,10 @@ refreshDomeManagementTemps();
 // REST Endpoints
 app.get('/api/state', (req, res) => {
     const ua = String(req.headers['user-agent'] || '');
-    const isLegacyKioskV13 = ua.includes('NovaRemoteLegacyKiosk') && !ua.includes('v1.5') && !ua.includes('v1.6');
-    const needsLegacyVideoFallback = ua.includes('NovaRemoteLegacyKiosk') && !ua.includes('v1.6');
+    const vMatch = ua.match(/NovaRemoteLegacyKiosk\/(\d+)\.(\d+)/);
+    const verNum = vMatch ? (parseInt(vMatch[1], 10) * 100 + parseInt(vMatch[2], 10)) : 0;
+    const isLegacyKioskV13 = ua.includes('NovaRemoteLegacyKiosk') && verNum < 105 && !ua.includes('v1.5') && !ua.includes('v1.6') && !ua.includes('v1.7');
+    const needsLegacyVideoFallback = ua.includes('NovaRemoteLegacyKiosk') && verNum < 106 && !ua.includes('v1.6') && !ua.includes('v1.7');
     if ((isLegacyKioskV13 || needsLegacyVideoFallback) && gymRenderer && state.screens) {
         const clonedScreens = {};
         for (const sid in state.screens) {

@@ -1838,8 +1838,25 @@ function refreshGymPreviewBox() {
     { icon: 'shoe', title: 'PROPER GYM ATTIRE', desc: 'Closed shoes required' }
   ];
   const prevCards = [0,1,2,3,4].map(i => (ess.cards && ess.cards[i]) ? ess.cards[i] : def5Prev[i]);
-  const emojiMap = { towel:'🧺', dumbbell:'🏋️', water:'💧', nosmoking:'🚭', shoe:'👟', lock:'🔒', headphones:'🎧', nocamera:'📷', alert:'⚠️', wifi:'📶', heart:'❤️' };
-  box.innerHTML = `<div style="width:100%;height:100%;background:linear-gradient(175deg,#0b1f40,#061226);color:#fff;padding:10px 11px;display:flex;flex-direction:column;justify-content:space-between;">
+  const svgMini = (name) => {
+    const c = (name==='nosmoking'||name==='alert'||name==='nocamera') ? '#f87171' : (name==='calendar' ? '#ff9433' : '#38bdf8');
+    const paths = {
+      towel:'<path d="M4 5h16M6 5v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V5"/><path d="M6 15h12M6 18h12"/>',
+      dumbbell:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+      water:'<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
+      nosmoking:'<circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><path d="M7 13h7v2H7z"/><path d="M16 13h1.5v2H16z"/><path d="M16.5 10.5c0-1 .8-1.5.8-2.5"/>',
+      shoe:'<path d="M3 16h18v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2z"/><path d="M4 16l1.5-6.5L9 11l3-3 3.5 3.5L19 13l1.5 3"/>',
+      lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+      headphones:'<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+      nocamera:'<circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><rect x="7" y="9" width="10" height="6" rx="1.2"/>',
+      alert:'<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+      wifi:'<path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>',
+      heart:'<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/>',
+      calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'
+    };
+    return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]||paths.dumbbell}</svg>`;
+  };
+  box.innerHTML = `<div style="width:100%;height:100%;background:linear-gradient(175deg,#0b1f40,#061226);color:#fff;padding:10px 11px;display:flex;flex-direction:column;justify-content:space-between;font-family:'DomeRoboto','Roboto',sans-serif;">
     <div>
       <div style="display:flex;justify-content:space-between;align-items:center;"><img src="${logoUrl}" style="height:36px;object-fit:contain;"/><div style="text-align:right;"><div style="font-size:12px;font-weight:900;">${esc(gymSimTime)}</div><div style="font-size:7px;color:#7dd3fc;">2ND FLOOR</div></div></div>
       <div style="font-size:13px;font-weight:900;margin-top:5px;">GYM FLOOR ESSENTIALS</div>
@@ -1849,13 +1866,14 @@ function refreshGymPreviewBox() {
       ${prevCards.map(c => {
         const w = c.icon==='nosmoking'||c.icon==='alert'||c.icon==='nocamera';
         return `<div style="background:${w?'rgba(239,68,68,0.14)':'rgba(255,255,255,0.06)'};border:1px solid ${w?'rgba(248,113,113,0.45)':'rgba(255,255,255,0.12)'};border-radius:9px;padding:7px;display:flex;flex-direction:column;justify-content:center;">
-          <div style="font-size:12px;margin-bottom:2px;">${emojiMap[c.icon]||'🏋️'}</div>
-          <div style="font-size:8px;font-weight:900;color:${w?'#fecaca':'#7dd3fc'};line-height:1.15;">${esc(c.title)}</div>
+          <div style="margin-bottom:3px;">${svgMini(c.icon)}</div>
+          <div style="font-size:8px;font-weight:900;color:${w?'#fecaca':'#ffffff'};line-height:1.15;">${esc(c.title)}</div>
           <div style="font-size:6.8px;color:#cbd5e1;margin-top:2px;line-height:1.2;">${esc(c.desc)}</div>
         </div>`;
       }).join('')}
       <div style="background:rgba(255,123,0,0.14);border:1px solid rgba(255,123,0,0.45);border-radius:9px;padding:7px;display:flex;flex-direction:column;justify-content:center;">
-        <div style="font-size:8px;font-weight:900;color:#ff9433;">📅 HOURS &amp; HOLIDAYS</div>
+        <div style="margin-bottom:3px;">${svgMini('calendar')}</div>
+        <div style="font-size:8px;font-weight:900;color:#ff9433;">HOURS &amp; HOLIDAYS</div>
         <div style="font-size:6.8px;margin-top:2px;">${todayInfo.type==='closed'?'Closed Today':('Today: '+esc(todayInfo.hours))}</div>
         ${upcoming.slice(0,2).map(u=>`<div style="font-size:6.5px;color:${u.type==='closed'?'#fca5a5':'#fed7aa'};margin-top:1.5px;">• ${esc(u.shortDate)}: ${u.type==='closed'?'Closed':esc(u.hours)}</div>`).join('')}
       </div>
