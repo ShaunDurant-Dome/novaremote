@@ -4,6 +4,13 @@ const WebSocket = require('ws');
 const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
+let gymRenderer = null;
+try {
+    gymRenderer = require('./gymRenderer');
+    console.log('[GYM RENDERER] Loaded server-side 1080x1920 PNG renderer for legacy Android screens.');
+} catch (e) {
+    console.warn('[GYM RENDERER] Optional renderer unavailable:', e.message);
+}
 
 const app = express();
 const server = http.createServer(app);
@@ -530,6 +537,27 @@ const upload = multer({
 // Middleware
 app.use(express.json());
 
+const GYM_SLIDE_TYPES = new Set(['gym_hub', 'gym_schedule', 'gym_spotlight', 'gym_essentials']);
+let lastKnownTemps = { outdoor: 21.0, mainHall: 22.0 };
+
+// Dynamic on-the-fly 1080x1920 PNG endpoint for legacy Android 4.2.2 screens (zero APK reinstall needed!)
+app.get('/uploads/:filename', (req, res, next) => {
+    const fn = req.params.filename || '';
+    const m = fn.match(/^gym_render_(gym_(?:hub|schedule|spotlight|essentials))_p(\d+)_([a-f0-9]+)\.png$/);
+    if (!m || !gymRenderer) return next();
+    try {
+        const slideType = m[1];
+        const pageIdx = parseInt(m[2], 10) || 0;
+        const pngBuf = gymRenderer.renderGymSlidePng(slideType, state.gymConfig, lastKnownTemps, pageIdx, fn);
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        return res.send(pngBuf);
+    } catch (err) {
+        console.error('[GYM RENDERER] Render error:', err);
+        return res.status(500).send('Render error');
+    }
+});
+
 // Explicitly serve uploads folder from the calculated uploadsDir
 app.use('/uploads', express.static(uploadsDir, {
     maxAge: '1y',
@@ -601,6 +629,9 @@ async function fetchSwakopmundWeather() {
                     uvIndex: `UV ${uv} (${uvLabel})`,
                     lastUpdated: Date.now()
                 };
+                if (curr.temperature_2m !== undefined) {
+                    lastKnownTemps.outdoor = parseFloat(curr.temperature_2m);
+                }
                 console.log('[WEATHER] Swakopmund live weather updated:', cachedSwakopmundWeather);
             }
         }
@@ -615,6 +646,31 @@ fetchSwakopmundWeather();
 
 // REST Endpoints
 app.get('/api/state', (req, res) => {
+    const ua = String(req.headers['user-agent'] || '');
+    const isLegacyKioskV13 = ua.includes('NovaRemoteLegacyKiosk/1.1') && !ua.includes('v1.5');
+    if (isLegacyKioskV13 && gymRenderer && state.screens) {
+        const clonedScreens = {};
+        for (const sid in state.screens) {
+            const sc = state.screens[sid];
+            const pl = Array.isArray(sc.playlist) ? sc.playlist.map(item => {
+                if (!item) return item;
+                let out = item;
+                if (GYM_SLIDE_TYPES.has(item.type)) {
+                    out = {
+                        ...item,
+                        type: 'image',
+                        filename: gymRenderer.getGymRenderFilename(item.type, state.gymConfig, lastKnownTemps)
+                    };
+                }
+                if (out.enabled === false) {
+                    out = { ...out, scheduleEnd: '2000-01-01T00:00' };
+                }
+                return out;
+            }) : [];
+            clonedScreens[sid] = { ...sc, playlist: pl };
+        }
+        return res.json({ ...state, screens: clonedScreens });
+    }
     res.json(state);
 });
 
@@ -669,6 +725,7 @@ app.get('/api/temps', async (req, res) => {
                     mainHall = data.mainHall !== undefined ? data.mainHall : (data.hall !== undefined ? data.hall : mainHall);
                 }
                 
+                lastKnownTemps = { outdoor: parseFloat(outdoor), mainHall: parseFloat(mainHall) };
                 return res.json({ outdoor, mainHall });
             }
         } catch (e) {
