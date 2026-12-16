@@ -1450,7 +1450,7 @@
                 }
             }
 
-            const classes = (classesByDay[dayKey] || []).slice().sort((a, b) => gymTimeToMins(a.time) - gymTimeToMins(b.time));
+            const classes = (classesByDay[dayKey] || []).slice();
             const nowM = gymTimeToMins(timeStr);
             let activeIdx = -1, nextIdx = -1;
             classes.forEach((c, idx) => {
@@ -1565,38 +1565,56 @@
                 } else if (classes.length === 0) {
                     bodyHtml = `<div style="flex:1;display:flex;align-items:center;justify-content:center;color:#93c5fd;font-size:38px;text-align:center;">No group classes scheduled today.</div>`;
                 } else {
-                    bodyHtml = `<div style="display:flex;flex-direction:column;gap:24px;flex:1;justify-content:center;margin:20px 0;">
-                        ${classes.slice(0, 5).map((c, idx) => {
+                    const cnt = classes.length;
+                    const isDense = cnt >= 10;
+                    const isMed = cnt >= 7 && cnt < 10;
+                    const totalPages = cnt > 14 ? Math.ceil(cnt / 12) : 1;
+                    const pageIdx = totalPages > 1 ? (Math.floor(Date.now() / 8000) % totalPages) : 0;
+                    const sliceStart = pageIdx * 12;
+                    const visibleList = totalPages > 1 ? classes.slice(sliceStart, sliceStart + 12) : classes;
+                    const gapPx = isDense ? 10 : (isMed ? 16 : 24);
+                    const padCss = isDense ? '13px 24px' : (isMed ? '20px 28px' : '28px 32px');
+                    const radiusPx = isDense ? 22 : 34;
+                    const timeFs = isDense ? 29 : (isMed ? 33 : 36);
+                    const timePad = isDense ? '9px 18px' : (isMed ? '12px 22px' : '16px 26px');
+                    const titleFs = isDense ? 31 : (isMed ? 36 : 40);
+                    const subFs = isDense ? 22 : (isMed ? 25 : 28);
+
+                    bodyHtml = `<div style="display:flex;flex-direction:column;gap:${gapPx}px;flex:1;justify-content:center;margin:14px 0;overflow:hidden;">
+                        ${visibleList.map((c, localIdx) => {
+                            const idx = sliceStart + localIdx;
                             const isNow = idx === activeIdx;
                             const isNext = activeIdx === -1 && idx === nextIdx;
                             const hl = isNow || isNext;
-                            return `<div style="display:flex;align-items:center;gap:28px;padding:28px 32px;border-radius:34px;background:${hl ? 'rgba(255,123,0,0.17)' : 'rgba(255,255,255,0.055)'};border:3px solid ${hl ? '#ff7b00' : 'rgba(255,255,255,0.11)'};box-shadow:${hl ? '0 0 36px rgba(255,123,0,0.26)' : 'none'};">
-                                <div style="background:${hl ? '#ff7b00' : '#1e40af'};color:#ffffff;font-size:36px;font-weight:900;padding:16px 26px;border-radius:24px;flex-shrink:0;">${gymEscapeHtml(c.time)}</div>
-                                <div style="flex:1;min-width:0;">
-                                    <div style="font-size:40px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gymEscapeHtml(c.name)}</div>
-                                    <div style="font-size:28px;color:#cbd5e1;margin-top:4px;">${gymEscapeHtml(c.studio)}${c.duration ? ' &bull; ' + gymEscapeHtml(c.duration) : ''}</div>
+                            return `<div style="display:flex;align-items:center;gap:${isDense ? 20 : 28}px;padding:${padCss};border-radius:${radiusPx}px;background:${hl ? 'rgba(255,123,0,0.18)' : 'rgba(255,255,255,0.055)'};border:${isDense ? 2 : 3}px solid ${hl ? '#ff7b00' : 'rgba(255,255,255,0.11)'};box-shadow:${hl ? '0 0 28px rgba(255,123,0,0.26)' : 'none'};">
+                                <div style="background:${hl ? '#ff7b00' : '#1e40af'};color:#ffffff;font-size:${timeFs}px;font-weight:900;padding:${timePad};border-radius:${isDense ? 16 : 24}px;flex-shrink:0;">${gymEscapeHtml(c.time)}</div>
+                                <div style="flex:1;min-width:0;${isDense ? 'display:flex;align-items:baseline;justify-content:space-between;gap:16px;' : ''}">
+                                    <div style="font-size:${titleFs}px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gymEscapeHtml(c.name)}</div>
+                                    <div style="font-size:${subFs}px;color:#cbd5e1;${isDense ? 'white-space:nowrap;flex-shrink:0;' : 'margin-top:4px;'}">${gymEscapeHtml(c.studio)}${c.duration ? ' &bull; ' + gymEscapeHtml(c.duration) : ''}</div>
                                 </div>
-                                ${isNow ? `<span style="background:#ff7b00;color:#fff;font-size:28px;font-weight:900;padding:12px 24px;border-radius:999px;">NOW</span>` : ''}
-                                ${isNext ? `<span style="background:rgba(255,123,0,0.22);border:3px solid #ff7b00;color:#fed7aa;font-size:26px;font-weight:900;padding:10px 22px;border-radius:999px;">NEXT</span>` : ''}
+                                ${isNow ? `<span style="background:#ff7b00;color:#fff;font-size:${isDense ? 22 : 28}px;font-weight:900;padding:${isDense ? '7px 16px' : '12px 24px'};border-radius:999px;flex-shrink:0;">NOW</span>` : ''}
+                                ${isNext ? `<span style="background:rgba(255,123,0,0.22);border:2px solid #ff7b00;color:#fed7aa;font-size:${isDense ? 21 : 26}px;font-weight:900;padding:${isDense ? '6px 15px' : '10px 22px'};border-radius:999px;flex-shrink:0;">NEXT</span>` : ''}
                             </div>`;
                         }).join('')}
                     </div>`;
                 }
+                const pageTag = classes.length > 14 ? ` <span style="font-size:32px;color:#7dd3fc;">(${(Math.floor(Date.now() / 8000) % Math.ceil(classes.length / 12)) + 1}/${Math.ceil(classes.length / 12)})</span>` : '';
+                const denseHead = classes.length >= 10 && todayInfo.type !== 'closed';
                 el.innerHTML = `
-                    <div style="height:100%;padding:50px 48px 44px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
+                    <div style="height:100%;padding:${denseHead ? '34px 44px 32px' : '50px 48px 44px'};display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
                         <div>
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;">
-                                <img src="${logoUrl}" alt="The Dome Gym" style="height:175px;max-width:50%;object-fit:contain;">
+                                <img src="${logoUrl}" alt="The Dome Gym" style="height:${denseHead ? 132 : 175}px;max-width:50%;object-fit:contain;">
                                 <div style="text-align:right;">
-                                    <div style="font-size:58px;font-weight:900;line-height:1;">${gymEscapeHtml(timeStr)}</div>
-                                    <div style="font-size:28px;color:#7dd3fc;font-weight:800;margin-top:8px;">${DAY_NAMES[dt.getDay()].toUpperCase()}, ${dt.getDate()} ${MONTH_SHORT[dt.getMonth()].toUpperCase()}</div>
+                                    <div style="font-size:${denseHead ? 50 : 58}px;font-weight:900;line-height:1;">${gymEscapeHtml(timeStr)}</div>
+                                    <div style="font-size:${denseHead ? 24 : 28}px;color:#7dd3fc;font-weight:800;margin-top:6px;">${DAY_NAMES[dt.getDay()].toUpperCase()}, ${dt.getDate()} ${MONTH_SHORT[dt.getMonth()].toUpperCase()}</div>
                                 </div>
                             </div>
-                            <div style="font-size:58px;font-weight:900;letter-spacing:1px;margin-top:30px;">TODAY'S CLASS SCHEDULE</div>
-                            <div style="height:9px;background:linear-gradient(90deg,#ff7b00,#38bdf8,rgba(56,189,248,0.08));border-radius:10px;margin-top:20px;"></div>
+                            <div style="font-size:${denseHead ? 48 : 58}px;font-weight:900;letter-spacing:1px;margin-top:${denseHead ? 18 : 30}px;">TODAY'S CLASS SCHEDULE${pageTag}</div>
+                            <div style="height:${denseHead ? 7 : 9}px;background:linear-gradient(90deg,#ff7b00,#38bdf8,rgba(56,189,248,0.08));border-radius:10px;margin-top:${denseHead ? 12 : 20}px;"></div>
                         </div>
                         ${bodyHtml}
-                        <div style="background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:28px;padding:24px 28px;text-align:center;font-size:28px;font-weight:800;letter-spacing:2px;color:#e0f2fe;">
+                        <div style="background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:${denseHead ? '16px 24px' : '24px 28px'};text-align:center;font-size:${denseHead ? 24 : 28}px;font-weight:800;letter-spacing:2px;color:#e0f2fe;">
                             ${gymEscapeHtml(cfg.scheduleFooter || 'BOOK YOUR SPOT AT GYM RECEPTION • 2ND FLOOR')}
                         </div>
                     </div>`;
@@ -1699,10 +1717,10 @@
                 </div>`;
         }
 
-        // Refresh live gym slide clock/status every 15s when visible
+        // Refresh live gym slide clock/status/paging every 8s when visible
         setInterval(() => {
             if (activeGymSlideType) renderGymSlide(activeGymSlideType);
-        }, 15000);
+        }, 8000);
 
         function updatePlayer(state) {
             currentState = state;

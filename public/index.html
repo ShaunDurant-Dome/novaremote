@@ -539,12 +539,12 @@
 
   .class-row {
     display: grid;
-    grid-template-columns: 74px 1.2fr 1fr 74px 96px 34px;
-    gap: 7px;
+    grid-template-columns: 72px 1.25fr 1fr 72px 92px auto;
+    gap: 6px;
     align-items: center;
     background: var(--surface-soft);
     border: 1px solid var(--border);
-    padding: 8px;
+    padding: 7px 8px;
     border-radius: 10px;
     margin-bottom: 7px;
   }
@@ -837,6 +837,8 @@ let gymSelectedDate = new Date().toISOString().slice(0, 10);
 let gymSimDate = new Date().toISOString().slice(0, 10);
 let gymSimTime = '08:30';
 let gymSelectedClassDay = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()];
+let gymCopyPickerOpen = false;
+let gymCopyTargets = {};
 let lastOutdoorTemp = '21.4°C';
 let lastHallTemp = '22.0°C';
 
@@ -1551,13 +1553,45 @@ function renderGymSubTabHtml() {
   if (gymSubTab === 'classes') {
     const day = gymSelectedClassDay;
     const list = (g.classesByDay && g.classesByDay[day]) ? g.classesByDay[day] : [];
+    const allDays = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    const fitNote = list.length <= 14
+      ? `✅ ${list.length} class${list.length===1?'':'es'} on ${day} — all fit cleanly on 1 single vertical screen`
+      : `📄 ${list.length} classes on ${day} — automatically splits into 2 clean pages on the vertical screen`;
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <div class="day-pills">
-          ${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<button class="day-pill ${d===day?'active':''}" onclick="selectGymClassDay('${d}')">${d}</button>`).join('')}
+          ${allDays.map(d => {
+            const cnt = ((g.classesByDay && g.classesByDay[d]) || []).length;
+            return `<button class="day-pill ${d===day?'active':''}" onclick="selectGymClassDay('${d}')">${d} <span style="opacity:0.7;font-size:10.5px;">(${cnt})</span></button>`;
+          }).join('')}
         </div>
-        <button class="btn btn-sm" onclick="copyGymDayToWeekdays()">📋 Copy ${day} to Mon–Fri</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="sortGymClassesByTime()" title="Automatically order classes chronologically">🕒 Sort by Time</button>
+          <button class="btn btn-sm ${gymCopyPickerOpen?'btn-primary':'btn-soft'}" onclick="toggleGymCopyPicker()">📋 Copy ${day} to...</button>
+        </div>
       </div>
+
+      ${gymCopyPickerOpen ? `
+        <div style="background:var(--blue-soft);border:1px solid rgba(37,99,235,0.28);border-radius:12px;padding:12px;margin-bottom:12px;">
+          <div style="font-size:12.5px;font-weight:800;color:var(--navy);margin-bottom:8px;">Copy ${day}'s ${list.length} class(es) to which day(s)?</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+            ${allDays.filter(d => d !== day).map(d => `
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;background:var(--surface);border:1px solid var(--border-strong);padding:5px 10px;border-radius:999px;cursor:pointer;">
+                <input type="checkbox" ${gymCopyTargets[d]?'checked':''} onchange="gymCopyTargets['${d}']=this.checked"/> ${d}
+              </label>
+            `).join('')}
+          </div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+            <button class="btn btn-sm btn-primary" onclick="applyGymCopyToSelected()">✅ Copy to Checked Days</button>
+            <button class="btn btn-sm" onclick="selectCopyPreset('weekdays')">Select Mon–Fri</button>
+            <button class="btn btn-sm" onclick="selectCopyPreset('all')">Select All</button>
+            <button class="btn btn-sm" onclick="gymCopyPickerOpen=false;renderMain()">Cancel</button>
+          </div>
+        </div>
+      ` : ''}
+
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">${fitNote}</div>
+
       ${list.map((c, i) => `
         <div class="class-row">
           <input class="input" style="padding:7px;" value="${esc(c.time)}" placeholder="06:00" oninput="updGymClass(${i},'time',this.value)"/>
@@ -1565,7 +1599,11 @@ function renderGymSubTabHtml() {
           <input class="input" style="padding:7px;" value="${esc(c.studio)}" placeholder="Studio" oninput="updGymClass(${i},'studio',this.value)"/>
           <input class="input" style="padding:7px;" value="${esc(c.duration)}" placeholder="45 min" oninput="updGymClass(${i},'duration',this.value)"/>
           <input class="input" style="padding:7px;" value="${esc(c.coach)}" placeholder="Coach" oninput="updGymClass(${i},'coach',this.value)"/>
-          <button class="btn btn-sm" style="padding:6px;" onclick="delGymClass(${i})">🗑️</button>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-sm" style="padding:5px 7px;" title="Move up" onclick="moveGymClass(${i},-1)" ${i===0?'disabled':''}>↑</button>
+            <button class="btn btn-sm" style="padding:5px 7px;" title="Move down" onclick="moveGymClass(${i},1)" ${i===list.length-1?'disabled':''}>↓</button>
+            <button class="btn btn-sm" style="padding:5px 7px;" title="Delete class" onclick="delGymClass(${i})">🗑️</button>
+          </div>
         </div>
       `).join('')}
       <button class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="addGymClass()">➕ Add Class to ${day}</button>
@@ -1655,7 +1693,7 @@ function refreshGymPreviewBox() {
     if (ov && (ov.type==='closed' || ov.type==='special')) upcoming.push({ shortDate: `${ud.getDate()} ${MONTH_SHORT[ud.getMonth()]}`, type: ov.type, hours: ov.hours, label: ov.label || ov.type });
   }
   const toMins = t => { const sp = String(t||'00:00').split(':').map(Number); return (sp[0]||0)*60 + (sp[1]||0); };
-  const classes = ((g.classesByDay && g.classesByDay[dayKey]) || []).slice().sort((a,b) => toMins(a.time) - toMins(b.time));
+  const classes = ((g.classesByDay && g.classesByDay[dayKey]) || []).slice();
   const nowM = toMins(gymSimTime);
   let activeIdx = -1, nextIdx = -1;
   classes.forEach((c, idx) => { const s = toMins(c.time), dur = parseInt(c.duration,10)||45; if (nowM>=s && nowM<s+dur) activeIdx=idx; else if (nowM<s && nextIdx===-1) nextIdx=idx; });
@@ -1693,6 +1731,15 @@ function refreshGymPreviewBox() {
   }
 
   if (gymPreviewSlide === 'gym_schedule') {
+    const cnt = classes.length;
+    const isDense = cnt >= 10;
+    const isMed = cnt >= 7 && cnt < 10;
+    const shownClasses = cnt > 14 ? classes.slice(0, 14) : classes;
+    const rowPad = isDense ? '3px 6px' : (isMed ? '4.5px 7px' : '7px 8px');
+    const rowGap = isDense ? '3px' : (isMed ? '4.5px' : '6px');
+    const titleSz = isDense ? '8.2px' : (isMed ? '9px' : '10px');
+    const subSz = isDense ? '6.5px' : (isMed ? '7.2px' : '7.8px');
+    const timeSz = isDense ? '7.6px' : (isMed ? '8.3px' : '9px');
     const body = todayInfo.type === 'closed'
       ? `<div style="display:flex;flex-direction:column;gap:8px;flex:1;justify-content:center;">
            <div style="background:rgba(24,48,92,0.9);border:1px solid rgba(248,113,113,0.45);border-left:4px solid #f87171;border-radius:11px;padding:10px;">
@@ -1709,25 +1756,28 @@ function refreshGymPreviewBox() {
              ${upcoming.map(u=>`<div style="display:flex;justify-content:space-between;font-size:8.5px;padding:2px 0;"><span>${esc(u.shortDate)} (${esc(u.label)})</span><strong style="color:${u.type==='closed'?'#fca5a5':'#ff9433'};">${u.type==='closed'?'Closed':esc(u.hours)}</strong></div>`).join('')}
            </div>
          </div>`
-      : `<div style="display:flex;flex-direction:column;gap:6px;flex:1;justify-content:center;">
-           ${classes.slice(0,5).map((c,idx)=>{
+      : `<div style="display:flex;flex-direction:column;gap:${rowGap};flex:1;justify-content:center;overflow:hidden;">
+           ${shownClasses.map((c,idx)=>{
              const hl = idx===activeIdx || (activeIdx===-1 && idx===nextIdx);
-             return `<div style="display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:10px;background:${hl?'rgba(255,123,0,0.16)':'rgba(255,255,255,0.05)'};border:1px solid ${hl?'#ff7b00':'rgba(255,255,255,0.1)'};">
-               <span style="background:${hl?'#ff7b00':'#1e40af'};color:#fff;font-size:9px;font-weight:900;padding:3px 6px;border-radius:7px;">${esc(c.time)}</span>
-               <div style="flex:1;min-width:0;"><div style="font-size:10px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.name)}</div><div style="font-size:7.8px;color:#cbd5e1;">${esc(c.studio)} • ${esc(c.duration)}</div></div>
-               ${idx===activeIdx?'<span style="background:#ff7b00;color:#fff;font-size:7.5px;font-weight:900;padding:2px 5px;border-radius:999px;">NOW</span>':''}
-               ${activeIdx===-1&&idx===nextIdx?'<span style="border:1px solid #ff7b00;color:#fed7aa;font-size:7.5px;font-weight:900;padding:1px 5px;border-radius:999px;">NEXT</span>':''}
+             return `<div style="display:flex;align-items:center;gap:6px;padding:${rowPad};border-radius:${isDense?'7px':'10px'};background:${hl?'rgba(255,123,0,0.18)':'rgba(255,255,255,0.055)'};border:1px solid ${hl?'#ff7b00':'rgba(255,255,255,0.1)'};">
+               <span style="background:${hl?'#ff7b00':'#1e40af'};color:#fff;font-size:${timeSz};font-weight:900;padding:${isDense?'2px 5px':'3px 6px'};border-radius:6px;flex-shrink:0;">${esc(c.time)}</span>
+               <div style="flex:1;min-width:0;display:${isDense?'flex':'block'};align-items:baseline;gap:5px;overflow:hidden;">
+                 <div style="font-size:${titleSz};font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.name)}</div>
+                 <div style="font-size:${subSz};color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.studio)}${c.duration?' • '+esc(c.duration):''}</div>
+               </div>
+               ${idx===activeIdx?'<span style="background:#ff7b00;color:#fff;font-size:6.8px;font-weight:900;padding:1.5px 5px;border-radius:999px;flex-shrink:0;">NOW</span>':''}
+               ${activeIdx===-1&&idx===nextIdx?'<span style="border:1px solid #ff7b00;color:#fed7aa;font-size:6.8px;font-weight:900;padding:1px 4px;border-radius:999px;flex-shrink:0;">NEXT</span>':''}
              </div>`;
            }).join('') || '<div style="text-align:center;font-size:11px;color:#93c5fd;">No classes for ' + dayKey + '</div>'}
          </div>`;
-    box.innerHTML = `<div style="width:100%;height:100%;background:linear-gradient(175deg,#0b1f40,#061226);color:#fff;padding:12px;display:flex;flex-direction:column;justify-content:space-between;">
+    box.innerHTML = `<div style="width:100%;height:100%;background:linear-gradient(175deg,#0b1f40,#061226);color:#fff;padding:${isDense?'9px 10px':'12px'};display:flex;flex-direction:column;justify-content:space-between;">
       <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;"><img src="${logoUrl}" style="height:44px;object-fit:contain;"/><div style="text-align:right;"><div style="font-size:14px;font-weight:900;">${esc(gymSimTime)}</div><div style="font-size:7.5px;color:#7dd3fc;">${dayKey.toUpperCase()}, ${dt.getDate()} ${MONTH_SHORT[dt.getMonth()].toUpperCase()}</div></div></div>
-        <div style="font-size:14px;font-weight:900;margin-top:8px;">TODAY'S CLASS SCHEDULE</div>
-        <div style="height:2.5px;background:linear-gradient(90deg,#ff7b00,#38bdf8,transparent);margin-top:5px;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;"><img src="${logoUrl}" style="height:${isDense?'34px':'44px'};object-fit:contain;"/><div style="text-align:right;"><div style="font-size:${isDense?'12px':'14px'};font-weight:900;">${esc(gymSimTime)}</div><div style="font-size:7px;color:#7dd3fc;">${dayKey.toUpperCase()}, ${dt.getDate()} ${MONTH_SHORT[dt.getMonth()].toUpperCase()}</div></div></div>
+        <div style="font-size:${isDense?'12px':'14px'};font-weight:900;margin-top:${isDense?'4px':'8px'};">TODAY'S CLASS SCHEDULE${cnt>14?' (PAGE 1/2)':''}</div>
+        <div style="height:2px;background:linear-gradient(90deg,#ff7b00,#38bdf8,transparent);margin-top:4px;"></div>
       </div>
       ${body}
-      <div style="background:rgba(255,255,255,0.06);border-radius:8px;padding:6px;text-align:center;font-size:7.5px;font-weight:800;color:#e0f2fe;">${esc(g.scheduleFooter)}</div>
+      <div style="background:rgba(255,255,255,0.06);border-radius:7px;padding:${isDense?'4px':'6px'};text-align:center;font-size:${isDense?'6.8px':'7.5px'};font-weight:800;color:#e0f2fe;">${esc(g.scheduleFooter)}</div>
     </div>`;
     return;
   }
@@ -2176,8 +2226,38 @@ function updateGymOverrideField(f, v) {
   gymDraft.dateOverrides[gymSelectedDate][f] = v;
   markGymDirty();
 }
-function selectGymClassDay(d) { gymSelectedClassDay = d; renderMain(); }
+function selectGymClassDay(d) {
+  gymSelectedClassDay = d;
+  gymCopyPickerOpen = false;
+  // Sync preview date to a matching weekday so the vertical preview immediately shows the day you're editing!
+  const targetDow = DAY_NAMES.indexOf(d);
+  if (targetDow !== -1) {
+    const base = new Date();
+    const diff = targetDow - base.getDay();
+    base.setDate(base.getDate() + diff);
+    gymSimDate = `${base.getFullYear()}-${String(base.getMonth()+1).padStart(2,'0')}-${String(base.getDate()).padStart(2,'0')}`;
+  }
+  renderMain();
+}
 function updGymClass(i, f, v) { gymDraft.classesByDay[gymSelectedClassDay][i][f] = v; markGymDirty(); }
+function moveGymClass(i, delta) {
+  const list = gymDraft.classesByDay[gymSelectedClassDay] || [];
+  const target = i + delta;
+  if (target < 0 || target >= list.length) return;
+  const tmp = list[i];
+  list[i] = list[target];
+  list[target] = tmp;
+  gymDraftDirty = true;
+  renderMain();
+}
+function sortGymClassesByTime() {
+  const list = gymDraft.classesByDay[gymSelectedClassDay] || [];
+  const toMins = t => { const sp = String(t||'00:00').split(':').map(Number); return (sp[0]||0)*60 + (sp[1]||0); };
+  list.sort((a, b) => toMins(a.time) - toMins(b.time));
+  gymDraftDirty = true;
+  renderMain();
+  showToast(`Sorted ${gymSelectedClassDay} classes by time!`);
+}
 function addGymClass() {
   gymDraft.classesByDay[gymSelectedClassDay] = gymDraft.classesByDay[gymSelectedClassDay] || [];
   gymDraft.classesByDay[gymSelectedClassDay].push({ time: '12:00', name: 'NEW CLASS', studio: 'Main Studio', duration: '45 min', coach: 'Coach' });
@@ -2185,11 +2265,26 @@ function addGymClass() {
   renderMain();
 }
 function delGymClass(i) { gymDraft.classesByDay[gymSelectedClassDay].splice(i, 1); gymDraftDirty = true; renderMain(); }
-function copyGymDayToWeekdays() {
+function toggleGymCopyPicker() {
+  gymCopyPickerOpen = !gymCopyPickerOpen;
+  if (gymCopyPickerOpen) gymCopyTargets = {};
+  renderMain();
+}
+function selectCopyPreset(kind) {
+  const days = kind === 'weekdays' ? ['Mon','Tue','Wed','Thu','Fri'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  gymCopyTargets = {};
+  days.forEach(d => { if (d !== gymSelectedClassDay) gymCopyTargets[d] = true; });
+  renderMain();
+}
+function applyGymCopyToSelected() {
+  const targets = Object.keys(gymCopyTargets).filter(d => gymCopyTargets[d] && d !== gymSelectedClassDay);
+  if (!targets.length) return showToast('Check at least 1 day to copy into');
   const src = gymDraft.classesByDay[gymSelectedClassDay] || [];
-  ['Mon','Tue','Wed','Thu','Fri'].forEach(d => { gymDraft.classesByDay[d] = src.map(c => ({ ...c })); });
+  targets.forEach(d => { gymDraft.classesByDay[d] = src.map(c => ({ ...c })); });
+  gymCopyPickerOpen = false;
   gymDraftDirty = true;
-  showToast('Copied ' + gymSelectedClassDay + ' classes to Mon–Fri (click Save to push)');
+  renderMain();
+  showToast(`Copied ${gymSelectedClassDay} to ${targets.join(', ')}! (Click Save & Push)`);
 }
 function saveGymConfigToServer() {
   sendAction('UPDATE_GYM_CONFIG', { gymConfig: gymDraft });
