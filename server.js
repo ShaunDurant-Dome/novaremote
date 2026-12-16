@@ -33,6 +33,81 @@ if (!fs.existsSync(uploadsDir)) {
     }
 }
 
+function getDefaultGymConfig() {
+    return {
+        defaultHours: {
+            weekday: '05:30 – 20:00',
+            saturday: '07:00 – 16:00',
+            sunday: '08:00 – 14:00'
+        },
+        dateOverrides: {
+            '2026-12-24': { type: 'special', hours: '06:00 – 13:00', label: 'Christmas Eve' },
+            '2026-12-25': { type: 'closed', hours: '', label: 'Christmas Day' },
+            '2026-12-26': { type: 'closed', hours: '', label: 'Family Day' },
+            '2026-12-31': { type: 'special', hours: '06:00 – 14:00', label: "New Year's Eve" },
+            '2027-01-01': { type: 'closed', hours: '', label: "New Year's Day" }
+        },
+        classesByDay: {
+            Mon: [
+                { time: '06:00', name: 'HIIT BURN', studio: 'Main Studio', duration: '45 min', coach: 'Coach Marco' },
+                { time: '07:30', name: 'SPINNING POWER', studio: 'Cycling Studio', duration: '45 min', coach: 'Coach Anna' },
+                { time: '17:15', name: 'BOXING FITNESS', studio: 'Arena Zone', duration: '45 min', coach: 'Coach Devon' },
+                { time: '18:30', name: 'FUNCTIONAL STRENGTH', studio: 'HPC Floor', duration: '60 min', coach: 'Coach Marco' }
+            ],
+            Tue: [
+                { time: '06:00', name: 'METCON CIRCUIT', studio: 'HPC Floor', duration: '45 min', coach: 'Coach Devon' },
+                { time: '09:00', name: 'PILATES & CORE', studio: 'Wellness Studio', duration: '60 min', coach: 'Coach Sarah' },
+                { time: '17:30', name: 'SPINNING ENDURANCE', studio: 'Cycling Studio', duration: '45 min', coach: 'Coach Anna' }
+            ],
+            Wed: [
+                { time: '06:00', name: 'HIIT BURN', studio: 'Main Studio', duration: '45 min', coach: 'Coach Marco' },
+                { time: '07:30', name: 'SPINNING POWER', studio: 'Cycling Studio', duration: '45 min', coach: 'Coach Anna' },
+                { time: '09:00', name: 'PILATES & CORE', studio: 'Wellness Studio', duration: '60 min', coach: 'Coach Sarah' },
+                { time: '17:15', name: 'BOXING FITNESS', studio: 'Arena Zone', duration: '45 min', coach: 'Coach Devon' },
+                { time: '18:30', name: 'FUNCTIONAL STRENGTH', studio: 'HPC Floor', duration: '60 min', coach: 'Coach Marco' }
+            ],
+            Thu: [
+                { time: '06:00', name: 'STRENGTH & MOBILITY', studio: 'HPC Floor', duration: '45 min', coach: 'Coach Marco' },
+                { time: '09:00', name: 'YOGA FLOW', studio: 'Wellness Studio', duration: '60 min', coach: 'Coach Sarah' },
+                { time: '17:30', name: 'SPINNING SPRINT', studio: 'Cycling Studio', duration: '45 min', coach: 'Coach Anna' }
+            ],
+            Fri: [
+                { time: '06:00', name: 'FRIDAY BURN HIIT', studio: 'Main Studio', duration: '45 min', coach: 'Coach Devon' },
+                { time: '07:30', name: 'SPINNING POWER', studio: 'Cycling Studio', duration: '45 min', coach: 'Coach Anna' },
+                { time: '16:30', name: 'ATHLETIC CORE', studio: 'HPC Floor', duration: '45 min', coach: 'Coach Marco' }
+            ],
+            Sat: [
+                { time: '08:00', name: 'WEEKEND TEAM WOD', studio: 'HPC Floor', duration: '60 min', coach: 'Coach Marco' },
+                { time: '09:30', name: 'SPIN & STRETCH', studio: 'Cycling Studio', duration: '45 min', coach: 'Coach Anna' }
+            ],
+            Sun: [
+                { time: '09:00', name: 'RECOVERY MOBILITY', studio: 'Wellness Studio', duration: '45 min', coach: 'Coach Sarah' }
+            ]
+        },
+        scheduleFooter: 'BOOK YOUR SPOT AT GYM RECEPTION • 2ND FLOOR',
+        spotlight: {
+            eyebrow: '2ND FLOOR • HIGH PERFORMANCE',
+            line1: 'TRAIN',
+            line2: 'WITH',
+            line3: 'PURPOSE',
+            pillars: [
+                { title: 'STRENGTH', sub: 'Free Weights & Racks' },
+                { title: 'CARDIO', sub: 'Spinning & Endurance' },
+                { title: 'RECOVERY', sub: 'Mobility & Stretch' }
+            ]
+        },
+        essentials: {
+            cards: [
+                { icon: 'towel', title: 'BRING A TOWEL', desc: 'Please wipe down equipment' },
+                { icon: 'dumbbell', title: 'RE-RACK WEIGHTS', desc: 'Keep training zones clear' },
+                { icon: 'water', title: 'STAY HYDRATED', desc: 'Refill station by reception' }
+            ],
+            promoTitle: 'PERSONAL TRAINING & BIOMECHANICS',
+            promoSub: 'Ask at 2nd Floor Gym Reception Today'
+        }
+    };
+}
+
 // Global State (Multi-Screen)
 let state = {
     mediaLibrary: [],      // Global library of uploaded files: { id, name, filename, type }
@@ -61,6 +136,7 @@ let state = {
     },
     savedPlaylists: [],    // Array of: { name: 'Morning Ads', playlist: [...] }
     scheduledEvents: [],   // Array of: { id, title, screenId, playlistName, startDateTime, endDateTime, endAction, status, snapshots }
+    gymConfig: getDefaultGymConfig(),
     screenConfig: {
         x: 1920,
         y: 0,
@@ -93,18 +169,35 @@ function loadState() {
             if (!Array.isArray(state.scheduledEvents)) {
                 state.scheduledEvents = [];
             }
+            if (!state.gymConfig || typeof state.gymConfig !== 'object') {
+                state.gymConfig = getDefaultGymConfig();
+            } else {
+                const defGym = getDefaultGymConfig();
+                state.gymConfig = {
+                    ...defGym,
+                    ...state.gymConfig,
+                    defaultHours: { ...defGym.defaultHours, ...(state.gymConfig.defaultHours || {}) },
+                    dateOverrides: state.gymConfig.dateOverrides || defGym.dateOverrides,
+                    classesByDay: state.gymConfig.classesByDay || defGym.classesByDay,
+                    spotlight: { ...defGym.spotlight, ...(state.gymConfig.spotlight || {}) },
+                    essentials: { ...defGym.essentials, ...(state.gymConfig.essentials || {}) }
+                };
+            }
 
-            // Migration: Ensure TV screens have 1920x1080 resolution, EXCEPT ultra-wide LED banner screens (like Big LED 960x192)
+            // Migration: Ensure TV screens have valid resolution, preserving BOTH ultra-wide LED banners (960x192) AND vertical portrait screens (e.g. 1080x1920)
             if (state.screens) {
                 for (let sid in state.screens) {
                     const cleanSid = sid.toLowerCase().trim();
                     const isLedBanner = cleanSid.includes('led') || cleanSid.includes('banner') || cleanSid.includes('big');
+                    const curW = parseInt(state.screens[sid].width) || 0;
+                    const curH = parseInt(state.screens[sid].height) || 0;
+                    const isPortrait = curH > curW && curH >= 1000 && curW >= 600;
                     if (isLedBanner) {
                         console.log(`[MIGRATION] Restoring LED Banner screen '${sid}' resolution to 960x192`);
                         state.screens[sid].width = 960;
                         state.screens[sid].height = 192;
-                    } else if (sid !== 'default' && (state.screens[sid].height < 500 || state.screens[sid].width < 1200)) {
-                        console.log(`[MIGRATION] Updating TV screen '${sid}' resolution from ${state.screens[sid].width}x${state.screens[sid].height} to 1920x1080`);
+                    } else if (sid !== 'default' && !isPortrait && (curH < 500 || curW < 500)) {
+                        console.log(`[MIGRATION] Updating TV screen '${sid}' resolution from ${curW}x${curH} to 1920x1080`);
                         state.screens[sid].width = 1920;
                         state.screens[sid].height = 1080;
                     }
@@ -222,6 +315,7 @@ function getWindhoekNowInfo() {
 
 function isPlaylistItemActive(item, nowDateTimeStr) {
     if (!item) return false;
+    if (item.enabled === false) return false;
     const nowStr = nowDateTimeStr || getWindhoekNowInfo().dateTimeStr;
     if (item.scheduleStart && item.scheduleStart.trim() !== '' && nowStr < item.scheduleStart.trim()) {
         return false;
@@ -394,6 +488,7 @@ function broadcastScreenState(screenId) {
         type: 'STATE_UPDATE', 
         screenId, 
         state: screen,
+        gymConfig: state.gymConfig,
         screenConfig: {
             width: screen.width || 960,
             height: screen.height || 192
@@ -521,6 +616,23 @@ fetchSwakopmundWeather();
 // REST Endpoints
 app.get('/api/state', (req, res) => {
     res.json(state);
+});
+
+app.get('/api/gym-config', (req, res) => {
+    res.json(state.gymConfig || getDefaultGymConfig());
+});
+
+app.post('/api/gym-config', (req, res) => {
+    if (req.body && typeof req.body === 'object') {
+        state.gymConfig = { ...getDefaultGymConfig(), ...state.gymConfig, ...req.body };
+        saveState();
+        broadcastGlobalState();
+        for (let sid in state.screens) {
+            broadcastScreenState(sid);
+        }
+        return res.json({ success: true, gymConfig: state.gymConfig });
+    }
+    res.status(400).json({ error: 'Invalid gym config payload' });
 });
 
 app.get('/api/swakopmund-weather', (req, res) => {
@@ -1060,6 +1172,7 @@ wss.on('connection', (ws, req) => {
             screenId, 
             serverBootId: SERVER_BOOT_ID,
             state: screen,
+            gymConfig: state.gymConfig,
             screenConfig: {
                 width: screen.width || 960,
                 height: screen.height || 192
@@ -1188,12 +1301,65 @@ wss.on('connection', (ws, req) => {
                     break;
                 case 'UPDATE_DURATION':
                     const item = screen.playlist.find(p => p.id === data.id);
-                    if (item && (item.type === 'image' || item.type === 'temp' || item.type === 'welcome' || item.type === 'live_info' || item.type === 'coastal_weather')) {
+                    if (item && item.type !== 'video') {
                         item.duration = Math.max(1, parseInt(data.duration) || 10);
                     }
                     saveState();
                     broadcastScreenState(sid);
                     broadcastGlobalState();
+                    armScreenSlideTimer(sid);
+                    break;
+                case 'TOGGLE_ITEM_ENABLED':
+                    const toggleItem = screen.playlist.find(p => p.id === data.id);
+                    if (toggleItem) {
+                        toggleItem.enabled = data.enabled !== undefined ? !!data.enabled : (toggleItem.enabled === false);
+                        // If the currently playing item was disabled, advance immediately to an active item
+                        if (screen.currentIndex >= 0 && screen.playlist[screen.currentIndex] && screen.playlist[screen.currentIndex].id === toggleItem.id && toggleItem.enabled === false) {
+                            const nextValid = findNextActivePlaylistIndex(screen.playlist, screen.currentIndex, 1);
+                            if (nextValid !== -1) screen.currentIndex = nextValid;
+                        }
+                    }
+                    saveState();
+                    broadcastScreenState(sid);
+                    broadcastGlobalState();
+                    armScreenSlideTimer(sid);
+                    break;
+                case 'ADD_GYM_SLIDE': {
+                    const gymType = ['gym_hub', 'gym_schedule', 'gym_spotlight', 'gym_essentials'].includes(data.gymType)
+                        ? data.gymType
+                        : 'gym_hub';
+                    const gymTitles = {
+                        gym_hub: 'Live Gym Hub',
+                        gym_schedule: "Today's Class Schedule",
+                        gym_spotlight: 'Gym Motivation Spotlight',
+                        gym_essentials: 'Gym Floor Essentials & Promo'
+                    };
+                    const newGymSlide = {
+                        id: gymType + '-' + Date.now() + '-' + Math.round(Math.random() * 100),
+                        name: data.name || gymTitles[gymType],
+                        type: gymType,
+                        duration: Math.max(5, parseInt(data.duration) || 20),
+                        enabled: true
+                    };
+                    screen.playlist.push(newGymSlide);
+                    if (screen.currentIndex === -1) {
+                        screen.currentIndex = 0;
+                    }
+                    saveState();
+                    broadcastScreenState(sid);
+                    broadcastGlobalState();
+                    armScreenSlideTimer(sid);
+                    break;
+                }
+                case 'UPDATE_GYM_CONFIG':
+                    if (data.gymConfig && typeof data.gymConfig === 'object') {
+                        state.gymConfig = { ...getDefaultGymConfig(), ...state.gymConfig, ...data.gymConfig };
+                        saveState();
+                        broadcastGlobalState();
+                        for (let targetId in state.screens) {
+                            broadcastScreenState(targetId);
+                        }
+                    }
                     break;
                 case 'ADD_LIVE_INFO_SLIDE':
                     const newLiveInfo = {

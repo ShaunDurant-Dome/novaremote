@@ -49,6 +49,85 @@
         .slide-3d-depth {
             animation: slide3DDepthIn 0.5s ease-out forwards;
         }
+        /* ── DOME GYM 9:16 VERTICAL SIGNAGE ENGINE ── */
+        #gymSlideContainer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            display: none;
+            flex-direction: column;
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            box-sizing: border-box;
+        }
+        .gym-bg-hub {
+            background:
+                radial-gradient(circle at 50% 10%, rgba(56, 189, 248, 0.22), transparent 46%),
+                radial-gradient(circle at 85% 60%, rgba(37, 99, 235, 0.28), transparent 52%),
+                linear-gradient(170deg, #0c2348 0%, #07142b 52%, #0a1d3d 100%);
+        }
+        .gym-bg-clean {
+            background:
+                radial-gradient(circle at 88% 8%, rgba(56, 189, 248, 0.18), transparent 42%),
+                radial-gradient(circle at 12% 92%, rgba(37, 99, 235, 0.22), transparent 46%),
+                linear-gradient(175deg, #0b1f40 0%, #061226 100%);
+        }
+        .gym-bg-spotlight {
+            background:
+                linear-gradient(rgba(255,255,255,0.035) 2px, transparent 2px),
+                linear-gradient(90deg, rgba(255,255,255,0.035) 2px, transparent 2px),
+                radial-gradient(circle at 50% 42%, rgba(37, 99, 235, 0.34), transparent 60%),
+                linear-gradient(180deg, #0a1f42 0%, #061124 100%);
+            background-size: 72px 72px, 72px 72px, 100% 100%, 100% 100%;
+        }
+        .gym-arc {
+            position: absolute;
+            left: -18%;
+            width: 136%;
+            height: 220px;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .gym-arc-1 {
+            top: 51%;
+            border-top: 6px solid rgba(56, 189, 248, 0.62);
+            box-shadow: 0 -10px 44px rgba(56, 189, 248, 0.32);
+            animation: gymWaveDrift 6s ease-in-out infinite alternate;
+        }
+        .gym-arc-2 {
+            top: 55%;
+            border-top: 5px solid rgba(255, 123, 0, 0.68);
+            box-shadow: 0 -6px 36px rgba(255, 123, 0, 0.32);
+            animation: gymWaveDrift 8s ease-in-out infinite alternate-reverse;
+        }
+        @keyframes gymWaveDrift {
+            from { transform: translateY(-16px) rotate(-3deg); }
+            to { transform: translateY(20px) rotate(3deg); }
+        }
+        .gym-beam-blue {
+            position: absolute;
+            width: 10px;
+            height: 540px;
+            background: linear-gradient(180deg, transparent, #38bdf8, #e0f2fe, #2563eb, transparent);
+            box-shadow: 0 0 42px rgba(56, 189, 248, 0.78);
+            animation: gymBeamGlow 3.4s ease-in-out infinite alternate;
+            pointer-events: none;
+        }
+        .gym-beam-orange {
+            position: absolute;
+            width: 8px;
+            height: 440px;
+            background: linear-gradient(180deg, transparent, #ff7b00, #ffb76b, #ff7b00, transparent);
+            box-shadow: 0 0 36px rgba(255, 123, 0, 0.75);
+            animation: gymBeamGlow 3.8s ease-in-out infinite alternate-reverse;
+            pointer-events: none;
+        }
+        @keyframes gymBeamGlow {
+            from { opacity: 0.55; }
+            to { opacity: 1; }
+        }
     </style>
 </head>
 <body class="player-body">
@@ -266,6 +345,9 @@
                 </div>
             </div>
         </div>
+
+        <!-- Dome Gym Vertical Signage Slide Container (gym_hub, gym_schedule, gym_spotlight, gym_essentials) -->
+        <div id="gymSlideContainer" style="display: none;"></div>
 
         <!-- Standby Screen Overlay (Shown when playlist is empty) -->
         <div id="standbyContainer" class="temp-slide-layout theme-dark" style="display: none; justify-content: center; align-items: center; flex-direction: column; gap: 1rem;">
@@ -623,9 +705,13 @@
                     if (screenState) {
                         let width = screenState.width || (screenId === 'default' ? (data.screenConfig?.width || 955) : 1920);
                         let height = screenState.height || (screenId === 'default' ? (data.screenConfig?.height || 192) : 1080);
-                        if (screenId !== 'default' && (height < 500 || width < 1200)) {
+                        const isPortraitRes = (height > width && height >= 1000 && width >= 600);
+                        if (screenId !== 'default' && !isPortraitRes && (height < 500 || width < 500)) {
                             width = 1920;
                             height = 1080;
+                        }
+                        if (data.gymConfig) {
+                            currentGymConfig = data.gymConfig;
                         }
                         applyDimensions(width, height);
                         updatePlayer(screenState);
@@ -764,6 +850,9 @@
                 if (data.type === 'PONG') {
                     return;
                 } else if (data.type === 'STATE_UPDATE') {
+                    if (data.gymConfig) {
+                        currentGymConfig = data.gymConfig;
+                    }
                     if (data.screenConfig) {
                         applyDimensions(data.screenConfig.width, data.screenConfig.height);
                     }
@@ -849,12 +938,18 @@
         setInterval(updateLiveInfoClock, 1000);
         updateLiveInfoClock();
 
+        let currentGymConfig = null;
+        let lastGymOutdoorTemp = '21.4°C';
+        let lastGymHallTemp = '22.0°C';
+        let activeGymSlideType = null;
+
         function fetchTemps() {
             fetch(`${prefixStr}/api/temps`)
                 .then(res => res.json())
                 .then(data => {
                     if (data.outdoor !== undefined && data.outdoor !== null) {
                         const formatted = parseFloat(data.outdoor).toFixed(1);
+                        lastGymOutdoorTemp = formatted + '°C';
                         outdoorValEl.innerText = formatted;
                         const liveInfoOutEl = document.getElementById('liveInfoOutdoorVal');
                         if (liveInfoOutEl) liveInfoOutEl.innerText = formatted;
@@ -864,10 +959,13 @@
                         if (sideTempEl) sideTempEl.innerText = formatted;
                     }
                     if (data.mainHall !== undefined && data.mainHall !== null) {
-                        hallValEl.innerText = parseFloat(data.mainHall).toFixed(1);
+                        const hallFmt = parseFloat(data.mainHall).toFixed(1);
+                        lastGymHallTemp = hallFmt + '°C';
+                        hallValEl.innerText = hallFmt;
                     }
                     const now = new Date();
                     tempTimeEl.innerText = `Updated: ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+                    if (activeGymSlideType) renderGymSlide(activeGymSlideType);
                 })
                 .catch(err => {
                     console.error('Error fetching temps:', err);
@@ -1068,7 +1166,8 @@
         }
 
         function hideAllSlideContainers() {
-            [imgEl, vidEl, tempEl, welcomeEl, document.getElementById('liveInfoContainer'), document.getElementById('coastalWeatherContainer'), document.getElementById('standbyContainer')].forEach(el => {
+            activeGymSlideType = null;
+            [imgEl, vidEl, tempEl, welcomeEl, document.getElementById('liveInfoContainer'), document.getElementById('coastalWeatherContainer'), document.getElementById('gymSlideContainer'), document.getElementById('standbyContainer')].forEach(el => {
                 if (el) {
                     el.style.removeProperty('display');
                     el.style.display = 'none';
@@ -1192,10 +1291,353 @@
 
         function isPlayerItemInWindow(it, nowStr) {
             if (!it) return false;
+            if (it.enabled === false) return false;
             if (it.scheduleStart && it.scheduleStart.trim() !== '' && nowStr < it.scheduleStart.trim()) return false;
             if (it.scheduleEnd && it.scheduleEnd.trim() !== '' && nowStr >= it.scheduleEnd.trim()) return false;
             return true;
         }
+
+        // ── DOME GYM VERTICAL SIGNAGE RENDER ENGINE ──
+        function gymEscapeHtml(s) {
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        function gymSvgIcon(name, size, stroke) {
+            const s = size || 62;
+            const c = stroke || '#38bdf8';
+            const map = {
+                towel: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M6 5v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V5"/><path d="M6 15h12M6 18h12"/></svg>`,
+                dumbbell: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>`,
+                water: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`,
+                clock: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+                wifi: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>`,
+                heart: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
+                calendar: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`
+            };
+            return map[name] || map.dumbbell;
+        }
+        function getGymNowContext() {
+            const p = new URLSearchParams(window.location.search);
+            const simDate = isPreview ? p.get('simDate') : null;
+            const simTime = isPreview ? p.get('simTime') : null;
+            const nowStr = getPlayerWindhoekNowStr(); // YYYY-MM-DDTHH:MM
+            const dateISO = simDate && /^\d{4}-\d{2}-\d{2}$/.test(simDate) ? simDate : nowStr.slice(0, 10);
+            const timeStr = simTime && /^\d{2}:\d{2}$/.test(simTime) ? simTime : nowStr.slice(11, 16);
+            const parts = dateISO.split('-').map(Number);
+            const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+            return { dateISO, timeStr, dt };
+        }
+        function gymToISO(dt) {
+            return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        }
+        function gymTimeToMins(t) {
+            const sp = String(t || '00:00').split(':').map(Number);
+            return (sp[0] || 0) * 60 + (sp[1] || 0);
+        }
+        function renderGymSlide(slideType) {
+            const el = document.getElementById('gymSlideContainer');
+            if (!el) return;
+            activeGymSlideType = slideType;
+            const cfg = currentGymConfig || {};
+            const defHrs = cfg.defaultHours || { weekday: '05:30 – 20:00', saturday: '07:00 – 16:00', sunday: '08:00 – 14:00' };
+            const overrides = cfg.dateOverrides || {};
+            const classesByDay = cfg.classesByDay || {};
+            const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const DAY_FULL = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+            const MONTH_FULL = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+            const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+            const { dateISO, timeStr, dt } = getGymNowContext();
+            const dateLong = `${DAY_FULL[dt.getDay()]}, ${dt.getDate()} ${MONTH_FULL[dt.getMonth()]}`;
+            const dayKey = DAY_NAMES[dt.getDay()];
+
+            const getHoursFor = (iso, dObj) => {
+                if (overrides[iso]) return overrides[iso];
+                const dow = dObj.getDay();
+                if (dow === 0) return { type: 'normal', hours: defHrs.sunday || '08:00 – 14:00', label: 'Sunday Hours' };
+                if (dow === 6) return { type: 'normal', hours: defHrs.saturday || '07:00 – 16:00', label: 'Saturday Hours' };
+                return { type: 'normal', hours: defHrs.weekday || '05:30 – 20:00', label: 'Mon–Fri Hours' };
+            };
+            const todayInfo = getHoursFor(dateISO, dt);
+
+            let nextOpen = { dayKey: 'Mon', label: 'Soon', hours: defHrs.weekday || '05:30 – 20:00' };
+            for (let i = 1; i <= 14; i++) {
+                const nd = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + i);
+                const nIso = gymToISO(nd);
+                const nInfo = getHoursFor(nIso, nd);
+                if (nInfo.type !== 'closed') {
+                    nextOpen = { dayKey: DAY_NAMES[nd.getDay()], label: `${DAY_NAMES[nd.getDay()]}, ${nd.getDate()} ${MONTH_SHORT[nd.getMonth()]}`, hours: nInfo.hours };
+                    break;
+                }
+            }
+
+            const upcoming = [];
+            for (let i = 0; i <= 30 && upcoming.length < 3; i++) {
+                const ud = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + i);
+                const uIso = gymToISO(ud);
+                const ov = overrides[uIso];
+                if (ov && (ov.type === 'closed' || ov.type === 'special')) {
+                    upcoming.push({
+                        shortDate: `${ud.getDate()} ${MONTH_SHORT[ud.getMonth()]}`,
+                        type: ov.type,
+                        hours: ov.hours || '',
+                        label: ov.label || (ov.type === 'closed' ? 'Closed' : 'Special Hours')
+                    });
+                }
+            }
+
+            const classes = (classesByDay[dayKey] || []).slice().sort((a, b) => gymTimeToMins(a.time) - gymTimeToMins(b.time));
+            const nowM = gymTimeToMins(timeStr);
+            let activeIdx = -1, nextIdx = -1;
+            classes.forEach((c, idx) => {
+                const st = gymTimeToMins(c.time);
+                const dur = parseInt(c.duration, 10) || 45;
+                if (nowM >= st && nowM < st + dur) activeIdx = idx;
+                else if (nowM < st && nextIdx === -1) nextIdx = idx;
+            });
+
+            const logoUrl = `${prefixStr}/logo_gym_white.png`;
+            el.className = '';
+
+            // 1. LIVE GYM HUB
+            if (slideType === 'gym_hub') {
+                el.classList.add('gym-bg-hub');
+                const featIdx = activeIdx !== -1 ? activeIdx : nextIdx;
+                const feat = featIdx !== -1 ? classes[featIdx] : null;
+                let bottomCard = '';
+                if (todayInfo.type === 'closed') {
+                    bottomCard = `
+                        <div style="background:rgba(15,35,68,0.9);border:2px solid rgba(56,189,248,0.35);border-left:14px solid #38bdf8;border-radius:36px;padding:34px 40px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
+                                <span style="font-size:28px;font-weight:900;letter-spacing:3px;color:#7dd3fc;">HOLIDAY HOURS</span>
+                                <span style="font-size:24px;font-weight:900;background:rgba(248,113,113,0.2);color:#fca5a5;border:2px solid rgba(248,113,113,0.5);padding:8px 22px;border-radius:999px;">CLOSED TODAY</span>
+                            </div>
+                            <div style="font-size:48px;font-weight:900;margin-top:14px;">${gymEscapeHtml(todayInfo.label || 'Public Holiday')}</div>
+                            <div style="font-size:32px;color:#cbd5e1;margin-top:8px;">Reopens <strong>${gymEscapeHtml(nextOpen.label)}</strong> &bull; ${gymEscapeHtml(nextOpen.hours)}</div>
+                        </div>`;
+                } else if (feat) {
+                    const tag = activeIdx !== -1 ? `IN PROGRESS NOW &bull; ${gymEscapeHtml(feat.time)}` : `UP NEXT &bull; ${gymEscapeHtml(feat.time)}`;
+                    bottomCard = `
+                        <div style="background:rgba(15,35,68,0.9);border:2px solid rgba(255,123,0,0.42);border-left:14px solid #ff7b00;border-radius:36px;padding:34px 40px;">
+                            <div style="font-size:28px;font-weight:900;letter-spacing:3px;color:#ff9433;">${tag}</div>
+                            <div style="font-size:50px;font-weight:900;margin-top:10px;line-height:1.1;">${gymEscapeHtml(feat.name)}</div>
+                            <div style="font-size:32px;color:#cbd5e1;margin-top:10px;">${gymEscapeHtml(feat.studio)}${feat.coach ? ' &bull; ' + gymEscapeHtml(feat.coach) : ''}${feat.duration ? ' &bull; ' + gymEscapeHtml(feat.duration) : ''}</div>
+                        </div>`;
+                } else {
+                    bottomCard = `
+                        <div style="background:rgba(15,35,68,0.9);border:2px solid rgba(255,123,0,0.38);border-left:14px solid #ff7b00;border-radius:36px;padding:34px 40px;">
+                            <div style="font-size:28px;font-weight:900;letter-spacing:3px;color:#ff9433;">OPEN TODAY &bull; ${gymEscapeHtml(todayInfo.hours)}</div>
+                            <div style="font-size:46px;font-weight:900;margin-top:10px;">ALL TRAINING ZONES OPEN</div>
+                            <div style="font-size:32px;color:#cbd5e1;margin-top:8px;">2nd Floor Gym Reception</div>
+                        </div>`;
+                }
+                const holidayPill = upcoming.length
+                    ? `<div style="margin-top:24px;text-align:center;font-size:26px;font-weight:700;color:#fed7aa;background:rgba(255,123,0,0.15);border:2px solid rgba(255,123,0,0.36);border-radius:999px;padding:14px 28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        &#128197; ${upcoming.map(u => `${gymEscapeHtml(u.shortDate)}: ${u.type === 'closed' ? 'Closed' : gymEscapeHtml(u.hours)}`).join(' &bull; ')}
+                       </div>` : '';
+
+                el.innerHTML = `
+                    <div class="gym-arc gym-arc-1"></div>
+                    <div class="gym-arc gym-arc-2"></div>
+                    <div style="position:relative;z-index:2;height:100%;padding:64px 54px 50px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
+                        <div style="text-align:center;">
+                            <img src="${logoUrl}" alt="The Dome Gym" style="height:290px;max-width:75%;object-fit:contain;filter:drop-shadow(0 12px 28px rgba(0,0,0,0.35));">
+                        </div>
+                        <div style="text-align:center;">
+                            <div style="font-size:190px;font-weight:900;line-height:0.95;letter-spacing:-5px;">${gymEscapeHtml(timeStr)}</div>
+                            <div style="font-size:36px;font-weight:800;letter-spacing:5px;color:#ff9433;margin-top:22px;">${gymEscapeHtml(dateLong)}</div>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:30px;">
+                            <div style="background:rgba(255,255,255,0.07);border:2px solid rgba(255,255,255,0.18);border-radius:36px;padding:34px 24px;text-align:center;">
+                                <div style="font-size:52px;">&#9728;&#65039;</div>
+                                <div style="font-size:28px;color:#bae6fd;font-weight:800;letter-spacing:4px;margin-top:10px;">OUTDOOR</div>
+                                <div style="font-size:66px;font-weight:900;margin-top:6px;">${gymEscapeHtml(lastGymOutdoorTemp)}</div>
+                            </div>
+                            <div style="background:rgba(255,255,255,0.07);border:2px solid rgba(255,255,255,0.18);border-radius:36px;padding:34px 24px;text-align:center;">
+                                <div style="font-size:52px;">&#128168;</div>
+                                <div style="font-size:28px;color:#bae6fd;font-weight:800;letter-spacing:4px;margin-top:10px;">GYM HALL</div>
+                                <div style="font-size:66px;font-weight:900;margin-top:6px;">${gymEscapeHtml(lastGymHallTemp)}</div>
+                            </div>
+                        </div>
+                        <div>${bottomCard}${holidayPill}</div>
+                    </div>`;
+                return;
+            }
+
+            // 2. TODAY'S CLASS SCHEDULE (COMPACT CLASSY CLOSED VIEW)
+            if (slideType === 'gym_schedule') {
+                el.classList.add('gym-bg-clean');
+                let bodyHtml = '';
+                if (todayInfo.type === 'closed') {
+                    const nextClasses = (classesByDay[nextOpen.dayKey] || []).slice(0, 2);
+                    bodyHtml = `
+                        <div style="display:flex;flex-direction:column;gap:30px;flex:1;justify-content:center;margin:24px 0;">
+                            <div style="background:linear-gradient(135deg,rgba(30,58,108,0.92),rgba(18,36,68,0.92));border:2px solid rgba(248,113,113,0.48);border-left:14px solid #f87171;border-radius:36px;padding:38px 42px;">
+                                <div style="display:flex;align-items:center;justify-content:space-between;">
+                                    <span style="font-size:28px;font-weight:900;letter-spacing:3px;color:#fca5a5;">GYM CLOSED TODAY</span>
+                                    <span style="font-size:28px;color:#cbd5e1;font-weight:700;">${dt.getDate()} ${MONTH_SHORT[dt.getMonth()]}</span>
+                                </div>
+                                <div style="font-size:54px;font-weight:900;margin-top:14px;">${gymEscapeHtml(todayInfo.label || 'Public Holiday')}</div>
+                                <div style="font-size:32px;color:#cbd5e1;margin-top:12px;">No group classes today &bull; Wishing you a wonderful holiday!</div>
+                            </div>
+                            <div style="background:rgba(56,189,248,0.14);border:2px solid rgba(56,189,248,0.4);border-radius:36px;padding:36px 42px;display:flex;align-items:center;justify-content:space-between;gap:20px;">
+                                <div>
+                                    <div style="font-size:26px;font-weight:800;letter-spacing:3px;color:#7dd3fc;">WE REOPEN</div>
+                                    <div style="font-size:46px;font-weight:900;margin-top:8px;">${gymEscapeHtml(nextOpen.label)}</div>
+                                </div>
+                                <div style="background:#38bdf8;color:#061a36;font-size:36px;font-weight:900;padding:18px 32px;border-radius:24px;">${gymEscapeHtml(nextOpen.hours)}</div>
+                            </div>
+                            <div style="background:rgba(255,255,255,0.05);border:2px solid rgba(255,255,255,0.12);border-radius:36px;padding:34px 40px;">
+                                <div style="font-size:26px;font-weight:800;letter-spacing:3px;color:#93c5fd;margin-bottom:20px;">HOLIDAY HOURS THIS MONTH</div>
+                                ${upcoming.map(u => `
+                                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:32px;padding:14px 0;border-bottom:2px solid rgba(255,255,255,0.07);">
+                                        <span style="font-weight:700;">${gymEscapeHtml(u.shortDate)} <span style="color:#94a3b8;font-weight:500;">(${gymEscapeHtml(u.label)})</span></span>
+                                        <span style="font-weight:900;color:${u.type === 'closed' ? '#fca5a5' : '#ff9433'};">${u.type === 'closed' ? 'Closed' : gymEscapeHtml(u.hours)}</span>
+                                    </div>
+                                `).join('')}
+                                ${nextClasses.length ? `<div style="margin-top:22px;font-size:29px;color:#cbd5e1;">Next class: <strong>${gymEscapeHtml(nextClasses[0].time)} ${gymEscapeHtml(nextClasses[0].name)}</strong> (${nextOpen.dayKey})</div>` : ''}
+                            </div>
+                        </div>`;
+                } else if (classes.length === 0) {
+                    bodyHtml = `<div style="flex:1;display:flex;align-items:center;justify-content:center;color:#93c5fd;font-size:38px;text-align:center;">No group classes scheduled today.</div>`;
+                } else {
+                    bodyHtml = `<div style="display:flex;flex-direction:column;gap:24px;flex:1;justify-content:center;margin:20px 0;">
+                        ${classes.slice(0, 5).map((c, idx) => {
+                            const isNow = idx === activeIdx;
+                            const isNext = activeIdx === -1 && idx === nextIdx;
+                            const hl = isNow || isNext;
+                            return `<div style="display:flex;align-items:center;gap:28px;padding:28px 32px;border-radius:34px;background:${hl ? 'rgba(255,123,0,0.17)' : 'rgba(255,255,255,0.055)'};border:3px solid ${hl ? '#ff7b00' : 'rgba(255,255,255,0.11)'};box-shadow:${hl ? '0 0 36px rgba(255,123,0,0.26)' : 'none'};">
+                                <div style="background:${hl ? '#ff7b00' : '#1e40af'};color:#ffffff;font-size:36px;font-weight:900;padding:16px 26px;border-radius:24px;flex-shrink:0;">${gymEscapeHtml(c.time)}</div>
+                                <div style="flex:1;min-width:0;">
+                                    <div style="font-size:40px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gymEscapeHtml(c.name)}</div>
+                                    <div style="font-size:28px;color:#cbd5e1;margin-top:4px;">${gymEscapeHtml(c.studio)}${c.duration ? ' &bull; ' + gymEscapeHtml(c.duration) : ''}</div>
+                                </div>
+                                ${isNow ? `<span style="background:#ff7b00;color:#fff;font-size:28px;font-weight:900;padding:12px 24px;border-radius:999px;">NOW</span>` : ''}
+                                ${isNext ? `<span style="background:rgba(255,123,0,0.22);border:3px solid #ff7b00;color:#fed7aa;font-size:26px;font-weight:900;padding:10px 22px;border-radius:999px;">NEXT</span>` : ''}
+                            </div>`;
+                        }).join('')}
+                    </div>`;
+                }
+                el.innerHTML = `
+                    <div style="height:100%;padding:50px 48px 44px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
+                        <div>
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;">
+                                <img src="${logoUrl}" alt="The Dome Gym" style="height:175px;max-width:50%;object-fit:contain;">
+                                <div style="text-align:right;">
+                                    <div style="font-size:58px;font-weight:900;line-height:1;">${gymEscapeHtml(timeStr)}</div>
+                                    <div style="font-size:28px;color:#7dd3fc;font-weight:800;margin-top:8px;">${DAY_NAMES[dt.getDay()].toUpperCase()}, ${dt.getDate()} ${MONTH_SHORT[dt.getMonth()].toUpperCase()}</div>
+                                </div>
+                            </div>
+                            <div style="font-size:58px;font-weight:900;letter-spacing:1px;margin-top:30px;">TODAY'S CLASS SCHEDULE</div>
+                            <div style="height:9px;background:linear-gradient(90deg,#ff7b00,#38bdf8,rgba(56,189,248,0.08));border-radius:10px;margin-top:20px;"></div>
+                        </div>
+                        ${bodyHtml}
+                        <div style="background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:28px;padding:24px 28px;text-align:center;font-size:28px;font-weight:800;letter-spacing:2px;color:#e0f2fe;">
+                            ${gymEscapeHtml(cfg.scheduleFooter || 'BOOK YOUR SPOT AT GYM RECEPTION • 2ND FLOOR')}
+                        </div>
+                    </div>`;
+                return;
+            }
+
+            // 3. MOTIVATION & BRAND SPOTLIGHT (ZERO WASTED SPACE)
+            if (slideType === 'gym_spotlight') {
+                el.classList.add('gym-bg-spotlight');
+                const sp = cfg.spotlight || { eyebrow: '2ND FLOOR • HIGH PERFORMANCE', line1: 'TRAIN', line2: 'WITH', line3: 'PURPOSE', pillars: [{ title: 'STRENGTH', sub: 'Free Weights & Racks' }, { title: 'CARDIO', sub: 'Spinning & Endurance' }, { title: 'RECOVERY', sub: 'Mobility & Stretch' }] };
+                const pillars = Array.isArray(sp.pillars) && sp.pillars.length ? sp.pillars : [{ title: 'STRENGTH', sub: 'Free Weights & Racks' }, { title: 'CARDIO', sub: 'Spinning & Endurance' }, { title: 'RECOVERY', sub: 'Mobility & Stretch' }];
+                const statusText = todayInfo.type === 'closed'
+                    ? `CLOSED TODAY &bull; ${gymEscapeHtml((todayInfo.label || 'HOLIDAY').toUpperCase())}`
+                    : (todayInfo.type === 'special' ? `SPECIAL HOURS ${gymEscapeHtml(todayInfo.hours)}` : `OPEN TODAY ${gymEscapeHtml(todayInfo.hours)}`);
+
+                el.innerHTML = `
+                    <div class="gym-beam-blue" style="left:28px;top:22%;transform:rotate(-20deg);"></div>
+                    <div class="gym-beam-orange" style="left:36px;top:46%;transform:rotate(20deg);"></div>
+                    <div class="gym-beam-blue" style="right:28px;top:22%;transform:rotate(20deg);"></div>
+                    <div class="gym-beam-orange" style="right:36px;top:46%;transform:rotate(-20deg);"></div>
+                    <div style="position:relative;z-index:2;height:100%;padding:60px 52px 50px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;box-sizing:border-box;">
+                        <img src="${logoUrl}" alt="The Dome Gym" style="height:310px;max-width:78%;object-fit:contain;filter:drop-shadow(0 12px 28px rgba(0,0,0,0.35));">
+                        <div style="width:100%;">
+                            <div style="display:inline-block;font-size:30px;font-weight:800;letter-spacing:5px;color:#ff9c40;background:rgba(255,123,0,0.15);border:2px solid rgba(255,123,0,0.42);padding:14px 36px;border-radius:999px;margin-bottom:34px;">
+                                ${gymEscapeHtml(sp.eyebrow)}
+                            </div>
+                            <div style="font-size:150px;font-weight:900;line-height:0.93;letter-spacing:-3px;background:linear-gradient(180deg,#ffffff 42%,#60a5fa 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
+                                ${gymEscapeHtml(sp.line1)}<br/>${gymEscapeHtml(sp.line2)}<br/>${gymEscapeHtml(sp.line3)}
+                            </div>
+                        </div>
+                        <div style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;">
+                            ${pillars.slice(0, 3).map((p, idx) => `
+                                <div style="background:rgba(255,255,255,0.065);border:2px solid ${idx === 1 ? 'rgba(255,123,0,0.42)' : 'rgba(56,189,248,0.28)'};border-radius:30px;padding:28px 16px;">
+                                    <div style="font-size:32px;font-weight:900;color:${idx === 1 ? '#ff9c40' : '#7dd3fc'};letter-spacing:1.5px;">${gymEscapeHtml(p.title)}</div>
+                                    <div style="font-size:24px;color:#cbd5e1;margin-top:8px;line-height:1.25;">${gymEscapeHtml(p.sub)}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div style="width:100%;background:rgba(9,24,48,0.9);border:3px solid ${todayInfo.type === 'closed' ? 'rgba(248,113,113,0.55)' : 'rgba(255,123,0,0.45)'};border-radius:32px;padding:28px 36px;display:flex;align-items:center;justify-content:space-between;font-size:30px;font-weight:800;box-sizing:border-box;">
+                            <span style="color:${todayInfo.type === 'closed' ? '#fca5a5' : '#e0f2fe'};">${statusText}</span>
+                            <span style="color:#ff9c40;">${gymEscapeHtml(timeStr)} &bull; ${gymEscapeHtml(lastGymOutdoorTemp)}</span>
+                        </div>
+                    </div>`;
+                return;
+            }
+
+            // 4. GYM FLOOR ESSENTIALS & PROMO BOARD
+            el.classList.add('gym-bg-clean');
+            const ess = cfg.essentials || {
+                cards: [
+                    { icon: 'towel', title: 'BRING A TOWEL', desc: 'Please wipe down equipment' },
+                    { icon: 'dumbbell', title: 'RE-RACK WEIGHTS', desc: 'Keep training zones clear' },
+                    { icon: 'water', title: 'STAY HYDRATED', desc: 'Refill station by reception' }
+                ],
+                promoTitle: 'PERSONAL TRAINING & BIOMECHANICS',
+                promoSub: 'Ask at 2nd Floor Gym Reception Today'
+            };
+            const hoursSub = todayInfo.type === 'closed'
+                ? `<span style="color:#fca5a5;font-weight:900;">Closed Today</span> (${gymEscapeHtml(todayInfo.label || 'Holiday')})`
+                : (todayInfo.type === 'special'
+                    ? `<span style="color:#fed7aa;font-weight:900;">Today: ${gymEscapeHtml(todayInfo.hours)}</span>`
+                    : `Today: ${gymEscapeHtml(todayInfo.hours)}`);
+
+            el.innerHTML = `
+                <div style="height:100%;padding:50px 46px 44px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
+                    <div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;">
+                            <img src="${logoUrl}" alt="The Dome Gym" style="height:175px;max-width:52%;object-fit:contain;">
+                            <div style="text-align:right;">
+                                <div style="font-size:54px;font-weight:900;line-height:1;">${gymEscapeHtml(timeStr)}</div>
+                                <div style="font-size:28px;color:#7dd3fc;font-weight:800;margin-top:8px;">2ND FLOOR</div>
+                            </div>
+                        </div>
+                        <div style="font-size:58px;font-weight:900;margin-top:26px;">GYM FLOOR ESSENTIALS</div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:20px 0;">
+                        ${(ess.cards || []).slice(0, 3).map(c => `
+                            <div style="background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.13);border-radius:36px;padding:34px 30px;">
+                                <div style="margin-bottom:18px;">${gymSvgIcon(c.icon, 68, '#38bdf8')}</div>
+                                <div style="font-size:36px;font-weight:900;line-height:1.15;">${gymEscapeHtml(c.title)}</div>
+                                <div style="font-size:28px;color:#cbd5e1;margin-top:12px;line-height:1.3;">${gymEscapeHtml(c.desc)}</div>
+                            </div>
+                        `).join('')}
+                        <div style="background:rgba(255,123,0,0.13);border:3px solid rgba(255,123,0,0.45);border-radius:36px;padding:34px 30px;">
+                            <div style="margin-bottom:14px;">${gymSvgIcon('calendar', 64, '#ff9433')}</div>
+                            <div style="font-size:36px;font-weight:900;line-height:1.15;">HOURS &amp; HOLIDAYS</div>
+                            <div style="font-size:28px;color:#e0f2fe;margin-top:10px;line-height:1.3;">${hoursSub}</div>
+                            ${upcoming.length ? `<div style="margin-top:14px;padding-top:14px;border-top:2px solid rgba(255,255,255,0.13);font-size:25px;line-height:1.45;">
+                                ${upcoming.slice(0, 2).map(u => `<div style="color:${u.type === 'closed' ? '#fca5a5' : '#fed7aa'};">&bull; ${gymEscapeHtml(u.shortDate)}: ${u.type === 'closed' ? 'Closed' : gymEscapeHtml(u.hours)}</div>`).join('')}
+                            </div>` : ''}
+                        </div>
+                    </div>
+                    <div style="background:linear-gradient(135deg,#ff7b00 0%,#ea580c 100%);border-radius:36px;padding:36px 40px;color:#ffffff;display:flex;align-items:center;justify-content:space-between;gap:20px;box-shadow:0 16px 40px rgba(255,123,0,0.32);">
+                        <div>
+                            <div style="font-size:38px;font-weight:900;line-height:1.15;">${gymEscapeHtml(ess.promoTitle)}</div>
+                            <div style="font-size:29px;opacity:0.95;margin-top:8px;">${gymEscapeHtml(ess.promoSub)}</div>
+                        </div>
+                        <div style="font-size:54px;font-weight:900;">&rarr;</div>
+                    </div>
+                </div>`;
+        }
+
+        // Refresh live gym slide clock/status every 15s when visible
+        setInterval(() => {
+            if (activeGymSlideType) renderGymSlide(activeGymSlideType);
+        }, 15000);
 
         function updatePlayer(state) {
             currentState = state;
@@ -1612,6 +2054,14 @@
                     // Show Welcome Container (no flicker if same slide is already on screen!)
                     showSlideContainer(welcomeEl, 'flex', hasItemChanged);
                     scheduleSlideNextTimer(item, 15);
+                } else if (item.type === 'gym_hub' || item.type === 'gym_schedule' || item.type === 'gym_spotlight' || item.type === 'gym_essentials') {
+                    const gymEl = document.getElementById('gymSlideContainer');
+                    if (gymEl) {
+                        fetchTemps();
+                        renderGymSlide(item.type);
+                        showSlideContainer(gymEl, 'flex', hasItemChanged);
+                    }
+                    scheduleSlideNextTimer(item, 20);
                 }
             } else {
                 // Clear display
