@@ -145,10 +145,12 @@ function resolveGymContext(gymConfig, temps) {
 
     const outNum = temps && temps.outdoor != null ? parseFloat(temps.outdoor) : 21.0;
     const hallNum = temps && temps.mainHall != null ? parseFloat(temps.mainHall) : 22.0;
-    const outdoorTemp = `${Math.round(outNum)}°C`;
-    const hallTemp = `${Math.round(hallNum)}°C`;
+    const outdoorTemp = `${outNum.toFixed(1)}°C`;
+    const hallTemp = `${hallNum.toFixed(1)}°C`;
+    const outdoorBucket = Math.round(outNum * 2) / 2;
+    const hallBucket = Math.round(hallNum * 2) / 2;
 
-    return { cfg, dt, dateISO, timeStr, dayKey, dateLong, dateShort, todayInfo, nextOpen, upcoming, classes, activeIdx, nextIdx, outdoorTemp, hallTemp };
+    return { cfg, dt, dateISO, timeStr, dayKey, dateLong, dateShort, todayInfo, nextOpen, upcoming, classes, activeIdx, nextIdx, outdoorTemp, hallTemp, outdoorBucket, hallBucket };
 }
 
 function getGymRenderFilename(slideType, gymConfig, temps) {
@@ -164,8 +166,8 @@ function getGymRenderFilename(slideType, gymConfig, temps) {
         a: ctx.activeIdx,
         n: ctx.nextIdx,
         p: pageIdx,
-        ot: (slideType === 'gym_hub' || slideType === 'gym_spotlight') ? ctx.outdoorTemp : '',
-        ht: slideType === 'gym_hub' ? ctx.hallTemp : '',
+        ot: (slideType === 'gym_hub' || slideType === 'gym_spotlight') ? ctx.outdoorBucket : '',
+        ht: slideType === 'gym_hub' ? ctx.hallBucket : '',
         cfg: gymConfig || {}
     });
     const hash = crypto.createHash('md5').update(payload).digest('hex').slice(0, 10);
@@ -261,14 +263,14 @@ function buildHubSvg(ctx) {
       <text x="540" y="698" text-anchor="middle" font-family="Roboto" font-weight="700" font-size="24" letter-spacing="4" fill="${closed ? '#fca5a5' : '#7dd3fc'}">${escXml(statusHeadline)}</text>
       <text x="540" y="744" text-anchor="middle" font-family="Roboto" font-weight="900" font-size="40" fill="#ffffff">${escXml(hoursBig)}</text>
 
-      <!-- Outdoor & Gym Hall Temperature Cards -->
+      <!-- Outdoor & Indoor Hall Temperature Cards -->
       <rect x="${pad}" y="860" width="468" height="310" rx="34" fill="#122444" fill-opacity="0.82" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2.5"/>
       <text x="${pad + 234}" y="955" text-anchor="middle" font-family="Roboto" font-weight="700" font-size="30" letter-spacing="4" fill="#bae6fd">OUTDOOR</text>
-      <text x="${pad + 234}" y="1088" text-anchor="middle" font-family="Roboto" font-weight="900" font-size="112" fill="#ffffff">${escXml(ctx.outdoorTemp)}</text>
+      <text x="${pad + 234}" y="1088" text-anchor="middle" font-family="Roboto" font-weight="900" font-size="96" fill="#ffffff">${escXml(ctx.outdoorTemp)}</text>
 
       <rect x="${W - pad - 468}" y="860" width="468" height="310" rx="34" fill="#122444" fill-opacity="0.82" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2.5"/>
-      <text x="${W - pad - 234}" y="955" text-anchor="middle" font-family="Roboto" font-weight="700" font-size="30" letter-spacing="4" fill="#bae6fd">GYM HALL</text>
-      <text x="${W - pad - 234}" y="1088" text-anchor="middle" font-family="Roboto" font-weight="900" font-size="112" fill="#ffffff">${escXml(ctx.hallTemp)}</text>
+      <text x="${W - pad - 234}" y="955" text-anchor="middle" font-family="Roboto" font-weight="700" font-size="30" letter-spacing="4" fill="#bae6fd">INDOOR HALL</text>
+      <text x="${W - pad - 234}" y="1088" text-anchor="middle" font-family="Roboto" font-weight="900" font-size="96" fill="#ffffff">${escXml(ctx.hallTemp)}</text>
 
       <!-- Bottom Up Next / Closed Card -->
       <rect x="${pad}" y="1295" width="${W - pad * 2}" height="340" rx="36" fill="#0f2344" fill-opacity="0.92" stroke="${botAccent}" stroke-opacity="0.48" stroke-width="3"/>

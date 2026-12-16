@@ -1723,7 +1723,7 @@ function refreshGymPreviewBox() {
       <div style="text-align:center;"><div style="font-size:46px;font-weight:900;line-height:0.95;">${esc(gymSimTime)}</div><div style="font-size:9px;font-weight:800;color:#ff9433;letter-spacing:0.12em;margin-top:5px;">${dateLong}</div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center;">
         <div style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.16);border-radius:11px;padding:8px;"><div style="font-size:8px;color:#bae6fd;font-weight:800;">OUTDOOR</div><div style="font-size:16px;font-weight:900;">${esc(lastOutdoorTemp)}</div></div>
-        <div style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.16);border-radius:11px;padding:8px;"><div style="font-size:8px;color:#bae6fd;font-weight:800;">GYM HALL</div><div style="font-size:16px;font-weight:900;">${esc(lastHallTemp)}</div></div>
+        <div style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.16);border-radius:11px;padding:8px;"><div style="font-size:8px;color:#bae6fd;font-weight:800;">INDOOR HALL</div><div style="font-size:16px;font-weight:900;">${esc(lastHallTemp)}</div></div>
       </div>
       <div>${bottomCard}${upcoming.length?`<div style="margin-top:6px;text-align:center;font-size:7.6px;color:#fed7aa;background:rgba(255,123,0,0.15);border:1px solid rgba(255,123,0,0.34);border-radius:999px;padding:3px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📅 ${upcoming.map(u=>`${u.shortDate}: ${u.type==='closed'?'Closed':u.hours}`).join(' • ')}</div>`:''}</div>
     </div>`;

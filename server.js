@@ -630,7 +630,7 @@ async function fetchSwakopmundWeather() {
                     uvIndex: `UV ${uv} (${uvLabel})`,
                     lastUpdated: Date.now()
                 };
-                if (curr.temperature_2m !== undefined) {
+                if (!state.domeManagementApiUrl && curr.temperature_2m !== undefined) {
                     lastKnownTemps.outdoor = parseFloat(curr.temperature_2m);
                 }
                 console.log('[WEATHER] Swakopmund live weather updated:', cachedSwakopmundWeather);
@@ -644,6 +644,42 @@ async function fetchSwakopmundWeather() {
 // Fetch live Swakopmund weather every 10 minutes
 setInterval(fetchSwakopmundWeather, 10 * 60 * 1000);
 fetchSwakopmundWeather();
+
+// Background sync of live Dome Management temperatures (feeds server-side Android 4.2.2 Gym Hub renders!)
+async function refreshDomeManagementTemps() {
+    if (!state.domeManagementApiUrl) return;
+    try {
+        let fetchUrl = state.domeManagementApiUrl;
+        if (fetchUrl.endsWith('.com') || fetchUrl.endsWith('.com/')) {
+            fetchUrl = fetchUrl.replace(/\/$/, '') + '/api/state';
+        }
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+        const response = await fetch(fetchUrl, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (response.ok) {
+            const data = await response.json();
+            let outdoor = lastKnownTemps.outdoor;
+            let mainHall = lastKnownTemps.mainHall;
+            if (data.utilities) {
+                if (data.utilities.outside_temp !== undefined) outdoor = parseFloat(data.utilities.outside_temp);
+                if (data.utilities.hall_temp !== undefined) mainHall = parseFloat(data.utilities.hall_temp);
+            } else {
+                if (data.outdoor !== undefined) outdoor = parseFloat(data.outdoor);
+                else if (data.out !== undefined) outdoor = parseFloat(data.out);
+                if (data.mainHall !== undefined) mainHall = parseFloat(data.mainHall);
+                else if (data.hall !== undefined) mainHall = parseFloat(data.hall);
+            }
+            if (!isNaN(outdoor) && !isNaN(mainHall)) {
+                lastKnownTemps = { outdoor, mainHall };
+            }
+        }
+    } catch (e) {
+        console.warn('[DOME TEMPS] Background sync warning:', e.message);
+    }
+}
+setInterval(refreshDomeManagementTemps, 2 * 60 * 1000);
+refreshDomeManagementTemps();
 
 // REST Endpoints
 app.get('/api/state', (req, res) => {
