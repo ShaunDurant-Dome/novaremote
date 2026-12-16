@@ -1615,22 +1615,43 @@ function renderGymSubTabHtml() {
   }
 
   if (gymSubTab === 'essentials') {
+    const def5 = [
+      { icon: 'towel', title: 'BRING A TOWEL', desc: 'Please wipe down equipment' },
+      { icon: 'dumbbell', title: 'RE-RACK WEIGHTS', desc: 'Keep training zones clear' },
+      { icon: 'water', title: 'STAY HYDRATED', desc: 'Refill station by reception' },
+      { icon: 'nosmoking', title: 'NO SMOKING OR VAPING', desc: 'Strictly prohibited inside The Dome' },
+      { icon: 'shoe', title: 'PROPER GYM ATTIRE', desc: 'Closed athletic shoes required' }
+    ];
     const ess = g.essentials;
+    if (!Array.isArray(ess.cards)) ess.cards = [];
+    while (ess.cards.length < 5) ess.cards.push({ ...def5[ess.cards.length] });
+    const iconOptions = [
+      ['towel', '🧺 Towel'],
+      ['dumbbell', '🏋️ Weights'],
+      ['water', '💧 Hydration'],
+      ['nosmoking', '🚭 No Smoking / Vaping'],
+      ['shoe', '👟 Gym Shoes / Attire'],
+      ['lock', '🔒 Lockers / Valuables'],
+      ['headphones', '🎧 Headphones / Music'],
+      ['nocamera', '📷 No Filming / Privacy'],
+      ['alert', '⚠️ Safety Notice'],
+      ['wifi', '📶 Free Wi-Fi'],
+      ['heart', '❤️ Wellness / Respect']
+    ];
     return `
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        ${(ess.cards || []).map((c, i) => `
-          <div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:12px;padding:11px;display:grid;grid-template-columns:115px 1fr 1.2fr;gap:8px;align-items:end;">
-            <div class="field"><label>Icon</label>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+        Edit all <strong>5 custom icon tiles</strong> below (Tile #6 automatically shows your live Hours &amp; Holidays so the full 2×3 vertical screen stays balanced with zero empty space!):
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        ${ess.cards.slice(0, 5).map((c, i) => `
+          <div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:12px;padding:10px;display:grid;grid-template-columns:165px 1fr 1.2fr;gap:8px;align-items:end;">
+            <div class="field"><label>Tile ${i+1} Icon</label>
               <select class="input" onchange="gymDraft.essentials.cards[${i}].icon=this.value;markGymDirty()">
-                <option value="towel" ${c.icon==='towel'?'selected':''}>Towel</option>
-                <option value="dumbbell" ${c.icon==='dumbbell'?'selected':''}>Weights</option>
-                <option value="water" ${c.icon==='water'?'selected':''}>Water</option>
-                <option value="wifi" ${c.icon==='wifi'?'selected':''}>Wi-Fi</option>
-                <option value="heart" ${c.icon==='heart'?'selected':''}>Wellness</option>
+                ${iconOptions.map(([val, lbl]) => `<option value="${val}" ${c.icon===val?'selected':''}>${lbl}</option>`).join('')}
               </select>
             </div>
-            <div class="field"><label>Card ${i+1} Title</label><input class="input" value="${esc(c.title)}" oninput="gymDraft.essentials.cards[${i}].title=this.value;markGymDirty()"/></div>
-            <div class="field"><label>Short Description</label><input class="input" value="${esc(c.desc)}" oninput="gymDraft.essentials.cards[${i}].desc=this.value;markGymDirty()"/></div>
+            <div class="field"><label>Title</label><input class="input" value="${esc(c.title)}" oninput="gymDraft.essentials.cards[${i}].title=this.value;markGymDirty()"/></div>
+            <div class="field"><label>Short Line</label><input class="input" value="${esc(c.desc)}" oninput="gymDraft.essentials.cards[${i}].desc=this.value;markGymDirty()"/></div>
           </div>
         `).join('')}
         <div style="background:var(--orange-soft);border:1px solid rgba(255,123,0,0.4);border-radius:12px;padding:12px;">
@@ -1802,21 +1823,38 @@ function refreshGymPreviewBox() {
   }
 
   const ess = g.essentials;
-  box.innerHTML = `<div style="width:100%;height:100%;background:linear-gradient(175deg,#0b1f40,#061226);color:#fff;padding:12px;display:flex;flex-direction:column;justify-content:space-between;">
+  const def5Prev = [
+    { icon: 'towel', title: 'BRING A TOWEL', desc: 'Wipe down equipment' },
+    { icon: 'dumbbell', title: 'RE-RACK WEIGHTS', desc: 'Keep zones clear' },
+    { icon: 'water', title: 'STAY HYDRATED', desc: 'Refill by reception' },
+    { icon: 'nosmoking', title: 'NO SMOKING OR VAPING', desc: 'Prohibited in The Dome' },
+    { icon: 'shoe', title: 'PROPER GYM ATTIRE', desc: 'Closed shoes required' }
+  ];
+  const prevCards = [0,1,2,3,4].map(i => (ess.cards && ess.cards[i]) ? ess.cards[i] : def5Prev[i]);
+  const emojiMap = { towel:'🧺', dumbbell:'🏋️', water:'💧', nosmoking:'🚭', shoe:'👟', lock:'🔒', headphones:'🎧', nocamera:'📷', alert:'⚠️', wifi:'📶', heart:'❤️' };
+  box.innerHTML = `<div style="width:100%;height:100%;background:linear-gradient(175deg,#0b1f40,#061226);color:#fff;padding:10px 11px;display:flex;flex-direction:column;justify-content:space-between;">
     <div>
-      <div style="display:flex;justify-content:space-between;align-items:center;"><img src="${logoUrl}" style="height:44px;object-fit:contain;"/><div style="text-align:right;"><div style="font-size:13px;font-weight:900;">${esc(gymSimTime)}</div><div style="font-size:7.5px;color:#7dd3fc;">2ND FLOOR</div></div></div>
-      <div style="font-size:14.5px;font-weight:900;margin-top:8px;">GYM FLOOR ESSENTIALS</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;"><img src="${logoUrl}" style="height:36px;object-fit:contain;"/><div style="text-align:right;"><div style="font-size:12px;font-weight:900;">${esc(gymSimTime)}</div><div style="font-size:7px;color:#7dd3fc;">2ND FLOOR</div></div></div>
+      <div style="font-size:13px;font-weight:900;margin-top:5px;">GYM FLOOR ESSENTIALS</div>
+      <div style="height:2px;background:linear-gradient(90deg,#ff7b00,#38bdf8,transparent);margin-top:3px;"></div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-      ${(ess.cards||[]).slice(0,3).map(c=>`<div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:8px;"><div style="font-size:9px;font-weight:900;color:#7dd3fc;">${esc(c.title)}</div><div style="font-size:7.5px;color:#cbd5e1;margin-top:3px;">${esc(c.desc)}</div></div>`).join('')}
-      <div style="background:rgba(255,123,0,0.14);border:1px solid rgba(255,123,0,0.45);border-radius:10px;padding:8px;">
-        <div style="font-size:9px;font-weight:900;color:#ff9433;">HOURS &amp; HOLIDAYS</div>
-        <div style="font-size:7.5px;margin-top:3px;">${todayInfo.type==='closed'?'Closed Today':('Today: '+esc(todayInfo.hours))}</div>
-        ${upcoming.slice(0,2).map(u=>`<div style="font-size:7px;color:${u.type==='closed'?'#fca5a5':'#fed7aa'};margin-top:2px;">• ${esc(u.shortDate)}: ${u.type==='closed'?'Closed':esc(u.hours)}</div>`).join('')}
+    <div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:6px;flex:1;margin:7px 0;">
+      ${prevCards.map(c => {
+        const w = c.icon==='nosmoking'||c.icon==='alert'||c.icon==='nocamera';
+        return `<div style="background:${w?'rgba(239,68,68,0.14)':'rgba(255,255,255,0.06)'};border:1px solid ${w?'rgba(248,113,113,0.45)':'rgba(255,255,255,0.12)'};border-radius:9px;padding:7px;display:flex;flex-direction:column;justify-content:center;">
+          <div style="font-size:12px;margin-bottom:2px;">${emojiMap[c.icon]||'🏋️'}</div>
+          <div style="font-size:8px;font-weight:900;color:${w?'#fecaca':'#7dd3fc'};line-height:1.15;">${esc(c.title)}</div>
+          <div style="font-size:6.8px;color:#cbd5e1;margin-top:2px;line-height:1.2;">${esc(c.desc)}</div>
+        </div>`;
+      }).join('')}
+      <div style="background:rgba(255,123,0,0.14);border:1px solid rgba(255,123,0,0.45);border-radius:9px;padding:7px;display:flex;flex-direction:column;justify-content:center;">
+        <div style="font-size:8px;font-weight:900;color:#ff9433;">📅 HOURS &amp; HOLIDAYS</div>
+        <div style="font-size:6.8px;margin-top:2px;">${todayInfo.type==='closed'?'Closed Today':('Today: '+esc(todayInfo.hours))}</div>
+        ${upcoming.slice(0,2).map(u=>`<div style="font-size:6.5px;color:${u.type==='closed'?'#fca5a5':'#fed7aa'};margin-top:1.5px;">• ${esc(u.shortDate)}: ${u.type==='closed'?'Closed':esc(u.hours)}</div>`).join('')}
       </div>
     </div>
-    <div style="background:linear-gradient(135deg,#ff7b00,#ea580c);border-radius:10px;padding:9px 10px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
-      <div><div style="font-size:9.5px;font-weight:900;">${esc(ess.promoTitle)}</div><div style="font-size:7.5px;opacity:0.95;">${esc(ess.promoSub)}</div></div>
+    <div style="background:linear-gradient(135deg,#ff7b00,#ea580c);border-radius:9px;padding:8px 9px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div><div style="font-size:9px;font-weight:900;">${esc(ess.promoTitle)}</div><div style="font-size:7px;opacity:0.95;">${esc(ess.promoSub)}</div></div>
       <strong>→</strong>
     </div>
   </div>`;

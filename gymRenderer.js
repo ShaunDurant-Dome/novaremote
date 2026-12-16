@@ -465,81 +465,117 @@ function buildSpotlightSvg(ctx) {
 }
 
 function svgEssIcon(name, x, y, stroke) {
-    const c = stroke || '#38bdf8';
+    const c = name === 'nosmoking' ? '#f87171' : (stroke || '#38bdf8');
     const map = {
         towel: `<path d="M4 5h16M6 5v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V5M6 15h12M6 18h12"/>`,
         dumbbell: `<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>`,
         water: `<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>`,
+        nosmoking: `<circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><path d="M7 13h7v2H7z"/><path d="M16 13h1.5v2H16z"/><path d="M16.5 10.5c0-1 .8-1.5.8-2.5"/>`,
+        shoe: `<path d="M3 16h18v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2z"/><path d="M4 16l1.5-6.5L9 11l3-3 3.5 3.5L19 13l1.5 3"/>`,
+        lock: `<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>`,
+        headphones: `<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>`,
+        nocamera: `<circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><rect x="7" y="9" width="10" height="6" rx="1.2"/>`,
+        alert: `<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>`,
         wifi: `<path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>`,
         heart: `<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/>`,
         calendar: `<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>`
     };
     const inner = map[name] || map.dumbbell;
-    return `<g transform="translate(${x}, ${y}) scale(3.0)" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
+    return `<g transform="translate(${x}, ${y}) scale(2.6)" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
 }
 
 function buildEssentialsSvg(ctx) {
     const pad = 48;
     const ess = ctx.cfg.essentials || {};
-    const cards = (Array.isArray(ess.cards) && ess.cards.length >= 3)
-        ? ess.cards.slice(0, 3)
-        : [
-            { icon: 'towel', title: 'BRING A TOWEL', desc: 'Please wipe down equipment' },
-            { icon: 'dumbbell', title: 'RE-RACK WEIGHTS', desc: 'Keep training zones clear' },
-            { icon: 'water', title: 'STAY HYDRATED', desc: 'Refill station by reception' }
-        ];
-    const cw = 476;
-    const ch = 480;
-    const gap = 32;
-    const coords = [
-        [pad, 430],
-        [pad + cw + gap, 430],
-        [pad, 430 + ch + gap],
-        [pad + cw + gap, 430 + ch + gap]
+    const defCards = [
+        { icon: 'towel', title: 'BRING A TOWEL', desc: 'Please wipe down equipment' },
+        { icon: 'dumbbell', title: 'RE-RACK WEIGHTS', desc: 'Keep training zones clear' },
+        { icon: 'water', title: 'STAY HYDRATED', desc: 'Refill station by reception' },
+        { icon: 'nosmoking', title: 'NO SMOKING OR VAPING', desc: 'Strictly prohibited inside The Dome' },
+        { icon: 'shoe', title: 'PROPER GYM ATTIRE', desc: 'Closed athletic shoes required' }
     ];
+    const srcCards = Array.isArray(ess.cards) ? ess.cards : [];
+    const cards = [];
+    for (let i = 0; i < 5; i++) {
+        cards.push(srcCards[i] || defCards[i]);
+    }
+
+    // Full-height 2x3 grid (6 cards total: 5 editable + 1 live Hours & Holidays!) — ZERO empty void!
+    const cw = 478;
+    const ch = 352;
+    const gap = 28;
+    const topY = 398;
+    const coords = [
+        [pad, topY],
+        [pad + cw + gap, topY],
+        [pad, topY + ch + gap],
+        [pad + cw + gap, topY + ch + gap],
+        [pad, topY + (ch + gap) * 2],
+        [pad + cw + gap, topY + (ch + gap) * 2]
+    ];
+
+    const wrap2 = (text, maxLine) => {
+        const words = String(text || '').trim().split(/\s+/);
+        let l1 = '', l2 = '';
+        for (const w of words) {
+            if (!l1) l1 = w;
+            else if ((l1 + ' ' + w).length <= maxLine) l1 += ' ' + w;
+            else if (!l2) l2 = w;
+            else if ((l2 + ' ' + w).length <= maxLine) l2 += ' ' + w;
+            else { l2 = trunc(l2 + ' ' + w, maxLine); break; }
+        }
+        return [l1, l2];
+    };
 
     const cardsSvg = cards.map((c, i) => {
         const [x, y] = coords[i];
+        const isWarn = c.icon === 'nosmoking' || c.icon === 'alert' || c.icon === 'nocamera';
+        const strokeCol = isWarn ? '#f87171' : '#ffffff';
+        const strokeOp = isWarn ? '0.45' : '0.14';
+        const fillCol = isWarn ? '#ef4444' : '#ffffff';
+        const fillOp = isWarn ? '0.11' : '0.065';
+        const [d1, d2] = wrap2(c.desc, 26);
         return `
-          <rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="36" fill="#ffffff" fill-opacity="0.065" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2.5"/>
-          ${svgEssIcon(c.icon, x + 42, y + 54, '#38bdf8')}
-          <text x="${x + 42}" y="${y + 236}" font-family="Roboto" font-weight="900" font-size="38" fill="#ffffff">${escXml(trunc(c.title, 18))}</text>
-          <text x="${x + 42}" y="${y + 306}" font-family="Roboto" font-weight="400" font-size="30" fill="#cbd5e1">${escXml(trunc(c.desc, 26))}</text>`;
+          <rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="32" fill="${fillCol}" fill-opacity="${fillOp}" stroke="${strokeCol}" stroke-opacity="${strokeOp}" stroke-width="2.5"/>
+          ${svgEssIcon(c.icon, x + 36, y + 36, isWarn ? '#f87171' : '#38bdf8')}
+          <text x="${x + 36}" y="${y + 184}" font-family="Roboto" font-weight="900" font-size="33" fill="${isWarn ? '#fecaca' : '#ffffff'}">${escXml(trunc(c.title, 21))}</text>
+          <text x="${x + 36}" y="${y + 236}" font-family="Roboto" font-weight="400" font-size="26" fill="#cbd5e1">${escXml(d1)}</text>
+          ${d2 ? `<text x="${x + 36}" y="${y + 272}" font-family="Roboto" font-weight="400" font-size="26" fill="#cbd5e1">${escXml(d2)}</text>` : ''}`;
     }).join('');
 
-    const [hx, hy] = coords[3];
+    const [hx, hy] = coords[5];
     const closed = ctx.todayInfo.type === 'closed';
     const todayLine = closed ? `Closed (${ctx.todayInfo.label || 'Holiday'})` : `Today: ${ctx.todayInfo.hours}`;
     const upSvg = ctx.upcoming.slice(0, 2).map((u, idx) => {
-        const uy = hy + 324 + idx * 54;
+        const uy = hy + 258 + idx * 42;
         const col = u.type === 'closed' ? '#fca5a5' : '#fed7aa';
-        return `<text x="${hx + 42}" y="${uy}" font-family="Roboto" font-weight="700" font-size="27" fill="${col}">• ${escXml(trunc(`${u.shortDate}: ${u.type === 'closed' ? 'Closed' : u.hours}`, 26))}</text>`;
+        return `<text x="${hx + 36}" y="${uy}" font-family="Roboto" font-weight="700" font-size="24" fill="${col}">• ${escXml(trunc(`${u.shortDate}: ${u.type === 'closed' ? 'Closed' : u.hours}`, 28))}</text>`;
     }).join('');
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
       ${svgBaseDefs()}
-      ${logoGymWhiteDataUri ? `<image href="${logoGymWhiteDataUri}" x="${pad}" y="52" width="320" height="170" preserveAspectRatio="xMinYMid meet"/>` : ''}
-      <text x="${W - pad}" y="136" text-anchor="end" font-family="Roboto" font-weight="900" font-size="46" fill="#ffffff">${escXml(ctx.dateShort)}</text>
-      <text x="${W - pad}" y="182" text-anchor="end" font-family="Roboto" font-weight="700" font-size="30" fill="#7dd3fc">2ND FLOOR</text>
+      ${logoGymWhiteDataUri ? `<image href="${logoGymWhiteDataUri}" x="${pad}" y="44" width="310" height="156" preserveAspectRatio="xMinYMid meet"/>` : ''}
+      <text x="${W - pad}" y="124" text-anchor="end" font-family="Roboto" font-weight="900" font-size="46" fill="#ffffff">${escXml(ctx.dateShort)}</text>
+      <text x="${W - pad}" y="168" text-anchor="end" font-family="Roboto" font-weight="700" font-size="28" fill="#7dd3fc">2ND FLOOR</text>
 
-      <text x="${pad}" y="334" font-family="Roboto" font-weight="900" font-size="58" fill="#ffffff">GYM FLOOR ESSENTIALS</text>
-      <rect x="${pad}" y="362" width="${W - pad * 2}" height="8" rx="4" fill="url(#barAccent)"/>
+      <text x="${pad}" y="308" font-family="Roboto" font-weight="900" font-size="56" fill="#ffffff">GYM FLOOR ESSENTIALS</text>
+      <rect x="${pad}" y="334" width="${W - pad * 2}" height="8" rx="4" fill="url(#barAccent)"/>
 
       ${cardsSvg}
 
-      <!-- Card 4: Hours & Holidays -->
-      <rect x="${hx}" y="${hy}" width="${cw}" height="${ch}" rx="36" fill="#ff7b00" fill-opacity="0.14" stroke="#ff7b00" stroke-opacity="0.52" stroke-width="3"/>
-      ${svgEssIcon('calendar', hx + 42, hy + 46, '#ff9433')}
-      <text x="${hx + 42}" y="${hy + 202}" font-family="Roboto" font-weight="900" font-size="36" fill="#ff9433">HOURS &amp; HOLIDAYS</text>
-      <text x="${hx + 42}" y="${hy + 258}" font-family="Roboto" font-weight="700" font-size="29" fill="${closed ? '#fca5a5' : '#ffffff'}">${escXml(trunc(todayLine, 26))}</text>
-      <line x1="${hx + 42}" y1="${hy + 284}" x2="${hx + cw - 42}" y2="${hy + 284}" stroke="#ffffff" stroke-opacity="0.15" stroke-width="2"/>
+      <!-- Card 6: Live Hours & Holidays -->
+      <rect x="${hx}" y="${hy}" width="${cw}" height="${ch}" rx="32" fill="#ff7b00" fill-opacity="0.14" stroke="#ff7b00" stroke-opacity="0.52" stroke-width="3"/>
+      ${svgEssIcon('calendar', hx + 36, hy + 32, '#ff9433')}
+      <text x="${hx + 36}" y="${hy + 158}" font-family="Roboto" font-weight="900" font-size="33" fill="#ff9433">HOURS &amp; HOLIDAYS</text>
+      <text x="${hx + 36}" y="${hy + 204}" font-family="Roboto" font-weight="700" font-size="26" fill="${closed ? '#fca5a5' : '#ffffff'}">${escXml(trunc(todayLine, 28))}</text>
+      <line x1="${hx + 36}" y1="${hy + 224}" x2="${hx + cw - 36}" y2="${hy + 224}" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2"/>
       ${upSvg}
 
       <!-- Bottom Dome Orange Promo Banner -->
-      <rect x="${pad}" y="1560" width="${W - pad * 2}" height="260" rx="38" fill="url(#promoOrange)"/>
-      <text x="${pad + 46}" y="1668" font-family="Roboto" font-weight="900" font-size="40" fill="#ffffff">${escXml(trunc(ess.promoTitle || 'PERSONAL TRAINING & BIOMECHANICS', 34))}</text>
-      <text x="${pad + 46}" y="1742" font-family="Roboto" font-weight="700" font-size="31" fill="#ffffff" fill-opacity="0.94">${escXml(trunc(ess.promoSub || 'Ask at 2nd Floor Gym Reception Today', 42))}</text>
-      <g transform="translate(${W - pad - 102}, 1660) scale(2.4)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></g>
+      <rect x="${pad}" y="1605" width="${W - pad * 2}" height="245" rx="36" fill="url(#promoOrange)"/>
+      <text x="${pad + 44}" y="1708" font-family="Roboto" font-weight="900" font-size="40" fill="#ffffff">${escXml(trunc(ess.promoTitle || 'PERSONAL TRAINING & BIOMECHANICS', 34))}</text>
+      <text x="${pad + 44}" y="1776" font-family="Roboto" font-weight="700" font-size="30" fill="#ffffff" fill-opacity="0.94">${escXml(trunc(ess.promoSub || 'Ask at 2nd Floor Gym Reception Today', 44))}</text>
+      <g transform="translate(${W - pad - 102}, 1698) scale(2.4)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></g>
     </svg>`;
 }
 

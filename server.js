@@ -107,7 +107,9 @@ function getDefaultGymConfig() {
             cards: [
                 { icon: 'towel', title: 'BRING A TOWEL', desc: 'Please wipe down equipment' },
                 { icon: 'dumbbell', title: 'RE-RACK WEIGHTS', desc: 'Keep training zones clear' },
-                { icon: 'water', title: 'STAY HYDRATED', desc: 'Refill station by reception' }
+                { icon: 'water', title: 'STAY HYDRATED', desc: 'Refill station by reception' },
+                { icon: 'nosmoking', title: 'NO SMOKING OR VAPING', desc: 'Strictly prohibited inside The Dome' },
+                { icon: 'shoe', title: 'PROPER GYM ATTIRE', desc: 'Closed athletic shoes required' }
             ],
             promoTitle: 'PERSONAL TRAINING & BIOMECHANICS',
             promoSub: 'Ask at 2nd Floor Gym Reception Today'
@@ -180,6 +182,11 @@ function loadState() {
                 state.gymConfig = getDefaultGymConfig();
             } else {
                 const defGym = getDefaultGymConfig();
+                const mergedEss = { ...defGym.essentials, ...(state.gymConfig.essentials || {}) };
+                if (Array.isArray(mergedEss.cards) && mergedEss.cards.length < 5) {
+                    const extras = defGym.essentials.cards.slice(mergedEss.cards.length);
+                    mergedEss.cards = mergedEss.cards.concat(extras);
+                }
                 state.gymConfig = {
                     ...defGym,
                     ...state.gymConfig,
@@ -187,7 +194,7 @@ function loadState() {
                     dateOverrides: state.gymConfig.dateOverrides || defGym.dateOverrides,
                     classesByDay: state.gymConfig.classesByDay || defGym.classesByDay,
                     spotlight: { ...defGym.spotlight, ...(state.gymConfig.spotlight || {}) },
-                    essentials: { ...defGym.essentials, ...(state.gymConfig.essentials || {}) }
+                    essentials: mergedEss
                 };
             }
 

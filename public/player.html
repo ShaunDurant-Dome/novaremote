@@ -1368,11 +1368,17 @@
         }
         function gymSvgIcon(name, size, stroke) {
             const s = size || 62;
-            const c = stroke || '#38bdf8';
+            const c = name === 'nosmoking' ? '#f87171' : (stroke || '#38bdf8');
             const map = {
                 towel: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M6 5v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V5"/><path d="M6 15h12M6 18h12"/></svg>`,
                 dumbbell: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>`,
                 water: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`,
+                nosmoking: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><path d="M7 13h7v2H7z"/><path d="M16 13h1.5v2H16z"/><path d="M16.5 10.5c0-1 .8-1.5.8-2.5"/></svg>`,
+                shoe: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16h18v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2z"/><path d="M4 16l1.5-6.5L9 11l3-3 3.5 3.5L19 13l1.5 3"/></svg>`,
+                lock: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+                headphones: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>`,
+                nocamera: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><rect x="7" y="9" width="10" height="6" rx="1.2"/></svg>`,
+                alert: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
                 clock: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
                 wifi: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>`,
                 heart: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
@@ -1661,17 +1667,20 @@
                 return;
             }
 
-            // 4. GYM FLOOR ESSENTIALS & PROMO BOARD
+            // 4. GYM FLOOR ESSENTIALS & PROMO BOARD (FULL 2x3 = 6-TILE VERTICAL GRID!)
             el.classList.add('gym-bg-clean');
-            const ess = cfg.essentials || {
-                cards: [
-                    { icon: 'towel', title: 'BRING A TOWEL', desc: 'Please wipe down equipment' },
-                    { icon: 'dumbbell', title: 'RE-RACK WEIGHTS', desc: 'Keep training zones clear' },
-                    { icon: 'water', title: 'STAY HYDRATED', desc: 'Refill station by reception' }
-                ],
-                promoTitle: 'PERSONAL TRAINING & BIOMECHANICS',
-                promoSub: 'Ask at 2nd Floor Gym Reception Today'
-            };
+            const defEssCards = [
+                { icon: 'towel', title: 'BRING A TOWEL', desc: 'Please wipe down equipment' },
+                { icon: 'dumbbell', title: 'RE-RACK WEIGHTS', desc: 'Keep training zones clear' },
+                { icon: 'water', title: 'STAY HYDRATED', desc: 'Refill station by reception' },
+                { icon: 'nosmoking', title: 'NO SMOKING OR VAPING', desc: 'Strictly prohibited inside The Dome' },
+                { icon: 'shoe', title: 'PROPER GYM ATTIRE', desc: 'Closed athletic shoes required' }
+            ];
+            const ess = cfg.essentials || { cards: defEssCards, promoTitle: 'PERSONAL TRAINING & BIOMECHANICS', promoSub: 'Ask at 2nd Floor Gym Reception Today' };
+            const essCards = [];
+            for (let i = 0; i < 5; i++) {
+                essCards.push((ess.cards && ess.cards[i]) ? ess.cards[i] : defEssCards[i]);
+            }
             const hoursSub = todayInfo.type === 'closed'
                 ? `<span style="color:#fca5a5;font-weight:900;">Closed Today</span> (${gymEscapeHtml(todayInfo.label || 'Holiday')})`
                 : (todayInfo.type === 'special'
@@ -1679,40 +1688,42 @@
                     : `Today: ${gymEscapeHtml(todayInfo.hours)}`);
 
             el.innerHTML = `
-                <div style="height:100%;padding:50px 46px 44px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
+                <div style="height:100%;padding:44px 46px 40px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
                     <div>
                         <div style="display:flex;align-items:center;justify-content:space-between;">
-                            <img src="${logoUrl}" alt="The Dome Gym" style="height:175px;max-width:52%;object-fit:contain;">
+                            <img src="${logoUrl}" alt="The Dome Gym" style="height:155px;max-width:52%;object-fit:contain;">
                             <div style="text-align:right;">
-                                <div style="font-size:54px;font-weight:900;line-height:1;">${gymEscapeHtml(timeStr)}</div>
-                                <div style="font-size:28px;color:#7dd3fc;font-weight:800;margin-top:8px;">2ND FLOOR</div>
+                                <div style="font-size:52px;font-weight:900;line-height:1;">${gymEscapeHtml(timeStr)}</div>
+                                <div style="font-size:26px;color:#7dd3fc;font-weight:800;margin-top:6px;">2ND FLOOR</div>
                             </div>
                         </div>
-                        <div style="font-size:58px;font-weight:900;margin-top:26px;">GYM FLOOR ESSENTIALS</div>
+                        <div style="font-size:54px;font-weight:900;margin-top:20px;">GYM FLOOR ESSENTIALS</div>
+                        <div style="height:8px;background:linear-gradient(90deg,#ff7b00,#38bdf8,rgba(56,189,248,0.08));border-radius:10px;margin-top:14px;"></div>
                     </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:20px 0;">
-                        ${(ess.cards || []).slice(0, 3).map(c => `
-                            <div style="background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.13);border-radius:36px;padding:34px 30px;">
-                                <div style="margin-bottom:18px;">${gymSvgIcon(c.icon, 68, '#38bdf8')}</div>
-                                <div style="font-size:36px;font-weight:900;line-height:1.15;">${gymEscapeHtml(c.title)}</div>
-                                <div style="font-size:28px;color:#cbd5e1;margin-top:12px;line-height:1.3;">${gymEscapeHtml(c.desc)}</div>
-                            </div>
-                        `).join('')}
-                        <div style="background:rgba(255,123,0,0.13);border:3px solid rgba(255,123,0,0.45);border-radius:36px;padding:34px 30px;">
-                            <div style="margin-bottom:14px;">${gymSvgIcon('calendar', 64, '#ff9433')}</div>
-                            <div style="font-size:36px;font-weight:900;line-height:1.15;">HOURS &amp; HOLIDAYS</div>
-                            <div style="font-size:28px;color:#e0f2fe;margin-top:10px;line-height:1.3;">${hoursSub}</div>
-                            ${upcoming.length ? `<div style="margin-top:14px;padding-top:14px;border-top:2px solid rgba(255,255,255,0.13);font-size:25px;line-height:1.45;">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3, 1fr);gap:26px;flex:1;margin:28px 0;">
+                        ${essCards.map(c => {
+                            const isWarn = c.icon === 'nosmoking' || c.icon === 'alert' || c.icon === 'nocamera';
+                            return `<div style="background:${isWarn ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.06)'};border:2px solid ${isWarn ? 'rgba(248,113,113,0.45)' : 'rgba(255,255,255,0.13)'};border-radius:32px;padding:30px 28px;display:flex;flex-direction:column;justify-content:center;">
+                                <div style="margin-bottom:14px;">${gymSvgIcon(c.icon, 60, isWarn ? '#f87171' : '#38bdf8')}</div>
+                                <div style="font-size:33px;font-weight:900;line-height:1.15;color:${isWarn ? '#fecaca' : '#ffffff'};">${gymEscapeHtml(c.title)}</div>
+                                <div style="font-size:26px;color:#cbd5e1;margin-top:10px;line-height:1.28;">${gymEscapeHtml(c.desc)}</div>
+                            </div>`;
+                        }).join('')}
+                        <div style="background:rgba(255,123,0,0.13);border:3px solid rgba(255,123,0,0.48);border-radius:32px;padding:28px;display:flex;flex-direction:column;justify-content:center;">
+                            <div style="margin-bottom:10px;">${gymSvgIcon('calendar', 56, '#ff9433')}</div>
+                            <div style="font-size:32px;font-weight:900;line-height:1.15;color:#ff9433;">HOURS &amp; HOLIDAYS</div>
+                            <div style="font-size:26px;color:#e0f2fe;margin-top:8px;line-height:1.25;">${hoursSub}</div>
+                            ${upcoming.length ? `<div style="margin-top:12px;padding-top:12px;border-top:2px solid rgba(255,255,255,0.14);font-size:24px;line-height:1.4;">
                                 ${upcoming.slice(0, 2).map(u => `<div style="color:${u.type === 'closed' ? '#fca5a5' : '#fed7aa'};">&bull; ${gymEscapeHtml(u.shortDate)}: ${u.type === 'closed' ? 'Closed' : gymEscapeHtml(u.hours)}</div>`).join('')}
                             </div>` : ''}
                         </div>
                     </div>
-                    <div style="background:linear-gradient(135deg,#ff7b00 0%,#ea580c 100%);border-radius:36px;padding:36px 40px;color:#ffffff;display:flex;align-items:center;justify-content:space-between;gap:20px;box-shadow:0 16px 40px rgba(255,123,0,0.32);">
+                    <div style="background:linear-gradient(135deg,#ff7b00 0%,#ea580c 100%);border-radius:34px;padding:32px 38px;color:#ffffff;display:flex;align-items:center;justify-content:space-between;gap:20px;box-shadow:0 16px 40px rgba(255,123,0,0.32);">
                         <div>
                             <div style="font-size:38px;font-weight:900;line-height:1.15;">${gymEscapeHtml(ess.promoTitle)}</div>
-                            <div style="font-size:29px;opacity:0.95;margin-top:8px;">${gymEscapeHtml(ess.promoSub)}</div>
+                            <div style="font-size:28px;opacity:0.95;margin-top:8px;">${gymEscapeHtml(ess.promoSub)}</div>
                         </div>
-                        <div style="font-size:54px;font-weight:900;">&rarr;</div>
+                        <div style="font-size:52px;font-weight:900;">&rarr;</div>
                     </div>
                 </div>`;
         }
