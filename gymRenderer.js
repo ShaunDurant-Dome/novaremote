@@ -2,9 +2,11 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Resvg } = require('@resvg/resvg-js');
+const jpeg = require('jpeg-js');
 
 const W = 1080;
 const H = 1920;
+const LEGACY_RENDER_W = 720; // Renders crisp 720x1280 opaque JPEG (~85KB, 1.8MB RGB_565 on Android 4.2.2 vs 8.3MB RGBA PNG!)
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_FULL = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
@@ -167,7 +169,7 @@ function getGymRenderFilename(slideType, gymConfig, temps) {
         cfg: gymConfig || {}
     });
     const hash = crypto.createHash('md5').update(payload).digest('hex').slice(0, 10);
-    return `gym_render_${slideType}_p${pageIdx}_${hash}.png`;
+    return `gym_render_${slideType}_p${pageIdx}_${hash}.jpg`;
 }
 
 function svgBaseDefs() {
@@ -539,7 +541,7 @@ function buildEssentialsSvg(ctx) {
     </svg>`;
 }
 
-function renderGymSlidePng(slideType, gymConfig, temps, pageIdx = 0, cacheKey = '') {
+function renderGymSlideImage(slideType, gymConfig, temps, pageIdx = 0, cacheKey = '', format = 'jpg') {
     if (cacheKey && pngCache.has(cacheKey)) {
         return pngCache.get(cacheKey);
     }
@@ -550,26 +552,38 @@ function renderGymSlidePng(slideType, gymConfig, temps, pageIdx = 0, cacheKey = 
     else if (slideType === 'gym_essentials') svg = buildEssentialsSvg(ctx);
     else svg = buildHubSvg(ctx);
 
+    const targetW = format === 'jpg' ? LEGACY_RENDER_W : W;
     const resvg = new Resvg(svg, {
-        fitTo: { mode: 'width', value: W },
+        fitTo: { mode: 'width', value: targetW },
         font: {
             fontFiles,
             loadSystemFonts: false,
             defaultFontFamily: 'Roboto'
         }
     });
-    const pngData = resvg.render().asPng();
+    const rendered = resvg.render();
+    let outBuf;
+    if (format === 'jpg') {
+        outBuf = jpeg.encode({
+            data: rendered.pixels,
+            width: rendered.width,
+            height: rendered.height
+        }, 86).data;
+    } else {
+        outBuf = rendered.asPng();
+    }
     if (cacheKey) {
         if (pngCache.size >= 24) {
             const firstKey = pngCache.keys().next().value;
             pngCache.delete(firstKey);
         }
-        pngCache.set(cacheKey, pngData);
+        pngCache.set(cacheKey, outBuf);
     }
-    return pngData;
+    return outBuf;
 }
 
 module.exports = {
     getGymRenderFilename,
-    renderGymSlidePng
+    renderGymSlidePng: (t, cfg, temps, p, k) => renderGymSlideImage(t, cfg, temps, p, k, 'png'),
+    renderGymSlideImage
 };

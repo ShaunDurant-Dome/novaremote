@@ -540,18 +540,19 @@ app.use(express.json());
 const GYM_SLIDE_TYPES = new Set(['gym_hub', 'gym_schedule', 'gym_spotlight', 'gym_essentials']);
 let lastKnownTemps = { outdoor: 21.0, mainHall: 22.0 };
 
-// Dynamic on-the-fly 1080x1920 PNG endpoint for legacy Android 4.2.2 screens (zero APK reinstall needed!)
+// Dynamic on-the-fly 720x1280 opaque JPEG (and optional PNG) endpoint for legacy Android 4.2.2 screens (low RAM, zero APK reinstall!)
 app.get('/uploads/:filename', (req, res, next) => {
     const fn = req.params.filename || '';
-    const m = fn.match(/^gym_render_(gym_(?:hub|schedule|spotlight|essentials))_p(\d+)_([a-f0-9]+)\.png$/);
+    const m = fn.match(/^gym_render_(gym_(?:hub|schedule|spotlight|essentials))_p(\d+)_([a-f0-9]+)\.(jpg|png)$/);
     if (!m || !gymRenderer) return next();
     try {
         const slideType = m[1];
         const pageIdx = parseInt(m[2], 10) || 0;
-        const pngBuf = gymRenderer.renderGymSlidePng(slideType, state.gymConfig, lastKnownTemps, pageIdx, fn);
-        res.setHeader('Content-Type', 'image/png');
+        const ext = m[4];
+        const imgBuf = gymRenderer.renderGymSlideImage(slideType, state.gymConfig, lastKnownTemps, pageIdx, fn, ext);
+        res.setHeader('Content-Type', ext === 'jpg' ? 'image/jpeg' : 'image/png');
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        return res.send(pngBuf);
+        return res.send(imgBuf);
     } catch (err) {
         console.error('[GYM RENDERER] Render error:', err);
         return res.status(500).send('Render error');
