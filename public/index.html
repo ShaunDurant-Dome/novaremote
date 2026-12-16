@@ -1293,7 +1293,8 @@ function renderPlaylistSlideCard(item, idx, sc, shape) {
     gym_hub: 'Gym Live Hub (Auto Hours & Up Next)',
     gym_schedule: 'Gym Class Schedule (Auto NOW/NEXT)',
     gym_spotlight: 'Gym Motivation Spotlight',
-    gym_essentials: 'Gym Floor Essentials & Holidays'
+    gym_essentials: 'Gym Floor Essentials & Holidays',
+    vald_wellness: 'The Dome Wellness — VALD Animated HUD'
   }[item.type] || item.type;
 
   let drawerHtml = '';
@@ -2080,6 +2081,7 @@ function renderAddModalBody() {
         <button class="tpl-tile" onclick="addGymSlide('gym_schedule')"><span style="font-size:22px;">🏃</span><strong>Today's Class Schedule</strong><span style="font-size:11.5px;color:var(--muted);">Daily timetable with auto NOW/NEXT + Holiday view</span></button>
         <button class="tpl-tile" onclick="addGymSlide('gym_spotlight')"><span style="font-size:22px;">⚡</span><strong>Motivation Spotlight</strong><span style="font-size:11.5px;color:var(--muted);">Big Dome Gym logo, headline &amp; 3 zone cards</span></button>
         <button class="tpl-tile" onclick="addGymSlide('gym_essentials')"><span style="font-size:22px;">📋</span><strong>Floor Essentials &amp; Promo</strong><span style="font-size:11.5px;color:var(--muted);">Etiquette cards, Holiday Hours &amp; PT Promo bar</span></button>
+        <button class="tpl-tile" onclick="addGymSlide('vald_wellness')"><span style="font-size:22px;">💚</span><strong>The Dome Wellness — VALD</strong><span style="font-size:11.5px;color:var(--muted);">Animated ECG pulse &amp; live VALD performance HUD (Zero video load!)</span></button>
       </div>
       <div style="font-size:12px;font-weight:800;color:var(--navy);margin-bottom:8px;">✨ GENERAL &amp; VENUE TEMPLATES</div>
       <div class="tpl-grid">

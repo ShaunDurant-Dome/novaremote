@@ -801,9 +801,10 @@ app.get('/api/state', (req, res) => {
     const ua = String(req.headers['user-agent'] || '');
     const vMatch = ua.match(/NovaRemoteLegacyKiosk\/(\d+)\.(\d+)/);
     const verNum = vMatch ? (parseInt(vMatch[1], 10) * 100 + parseInt(vMatch[2], 10)) : 0;
-    const isLegacyKioskV13 = ua.includes('NovaRemoteLegacyKiosk') && verNum < 105 && !ua.includes('v1.5') && !ua.includes('v1.6') && !ua.includes('v1.7');
-    const needsLegacyVideoFallback = ua.includes('NovaRemoteLegacyKiosk') && verNum < 106 && !ua.includes('v1.6') && !ua.includes('v1.7');
-    if ((isLegacyKioskV13 || needsLegacyVideoFallback) && gymRenderer && state.screens) {
+    const isLegacyKioskV13 = ua.includes('NovaRemoteLegacyKiosk') && verNum < 105 && !ua.includes('v1.5') && !ua.includes('v1.6') && !ua.includes('v1.7') && !ua.includes('v1.8');
+    const needsLegacyVideoFallback = ua.includes('NovaRemoteLegacyKiosk') && verNum < 106 && !ua.includes('v1.6') && !ua.includes('v1.7') && !ua.includes('v1.8');
+    const needsValdTemplateFallback = ua.includes('NovaRemoteLegacyKiosk') && verNum < 108 && !ua.includes('v1.8');
+    if ((isLegacyKioskV13 || needsLegacyVideoFallback || needsValdTemplateFallback) && gymRenderer && state.screens) {
         const clonedScreens = {};
         for (const sid in state.screens) {
             const sc = state.screens[sid];
@@ -816,6 +817,8 @@ app.get('/api/state', (req, res) => {
                         type: 'image',
                         filename: gymRenderer.getGymRenderFilename(item.type, state.gymConfig, lastKnownTemps)
                     };
+                } else if (needsValdTemplateFallback && item.type === 'vald_wellness') {
+                    out = { ...item, type: 'image', filename: 'vald_legacy_static.jpg' };
                 } else if (needsLegacyVideoFallback && item.type === 'video') {
                     if (String(item.name || '').toLowerCase().includes('vald')) {
                         // Single static lightweight 720x1280 JPEG (cached once, zero 5s CPU spikes, zero VideoView!)
@@ -1563,14 +1566,15 @@ wss.on('connection', (ws, req) => {
                     armScreenSlideTimer(sid);
                     break;
                 case 'ADD_GYM_SLIDE': {
-                    const gymType = ['gym_hub', 'gym_schedule', 'gym_spotlight', 'gym_essentials'].includes(data.gymType)
+                    const gymType = ['gym_hub', 'gym_schedule', 'gym_spotlight', 'gym_essentials', 'vald_wellness'].includes(data.gymType)
                         ? data.gymType
                         : 'gym_hub';
                     const gymTitles = {
                         gym_hub: 'Live Gym Hub',
                         gym_schedule: "Today's Class Schedule",
                         gym_spotlight: 'Gym Motivation Spotlight',
-                        gym_essentials: 'Gym Floor Essentials & Promo'
+                        gym_essentials: 'Gym Floor Essentials & Promo',
+                        vald_wellness: 'The Dome Wellness — VALD Performance'
                     };
                     const newGymSlide = {
                         id: gymType + '-' + Date.now() + '-' + Math.round(Math.random() * 100),
