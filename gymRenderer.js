@@ -161,6 +161,7 @@ function getGymRenderFilename(slideType, gymConfig, temps) {
     // Smart cache key: changes ONLY when date, class NOW/NEXT state, whole-degree temp, page, or gymConfig changes!
     // Keeps Android 4.2.2 flash cache tiny (< 1MB/day) with zero stale clock!
     const payload = JSON.stringify({
+        v: 2,
         t: slideType,
         d: ctx.dateISO,
         a: ctx.activeIdx,
@@ -233,17 +234,27 @@ function buildHubSvg(ctx) {
         botSub = `Reopens ${ctx.nextOpen.label}  •  ${ctx.nextOpen.hours}`;
     } else if (feat) {
         botTag = (ctx.activeIdx !== -1 ? 'IN PROGRESS NOW  •  ' : 'UP NEXT  •  ') + feat.time;
-        botTitle = trunc(feat.name, 26);
-        botSub = trunc(`${feat.studio}${feat.coach ? '  •  ' + feat.coach : ''}${feat.duration ? '  •  ' + feat.duration : ''}`, 42);
+        botTitle = trunc(feat.name, 28);
+        const subParts = [feat.studio, feat.coach, feat.duration].filter(Boolean);
+        botSub = subParts.join(' • ');
     } else {
         botTag = `OPEN TODAY  •  ${ctx.todayInfo.hours}`;
         botTitle = 'ALL TRAINING ZONES OPEN';
         botSub = '2nd Floor Gym Reception';
     }
 
-    const holidayLine = ctx.upcoming.length
-        ? ctx.upcoming.map(u => `${u.shortDate}: ${u.type === 'closed' ? 'Closed' : u.hours}`).join('   •   ')
-        : '';
+    // Auto-fit UP NEXT subtitle (never truncate unless truly massive; gently scale font for long coach/venue lists)
+    const botSubLen = botSub.length;
+    const botSubFontSize = botSubLen > 60 ? 25 : (botSubLen > 48 ? 29 : 34);
+    const botSubSafe = trunc(botSub, 74);
+
+    // Format Upcoming Holiday Hours cleanly with zero cut-off (auto-scale font or 2-line wrap if 3+ long items)
+    const holidayParts = ctx.upcoming.map(u => `${u.shortDate}: ${u.type === 'closed' ? 'Closed' : String(u.hours || '').replace(/\s*[\-–—]\s*/g, '–')}`);
+    const holidaySingle = holidayParts.join('  •  ');
+    const holidayTwoLines = holidaySingle.length > 64 && holidayParts.length >= 3;
+    const holidayLine1 = holidayTwoLines ? holidayParts.slice(0, 2).join('  •  ') : holidaySingle;
+    const holidayLine2 = holidayTwoLines ? holidayParts.slice(2, 4).join('  •  ') : '';
+    const holidayFontSize = holidayTwoLines ? 26 : (holidaySingle.length > 58 ? 25 : (holidaySingle.length > 48 ? 27 : 29));
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
       ${svgBaseDefs()}
@@ -277,13 +288,17 @@ function buildHubSvg(ctx) {
       <rect x="${pad}" y="1295" width="18" height="340" rx="9" fill="${botAccent}"/>
       <text x="${pad + 54}" y="1386" font-family="Roboto" font-weight="900" font-size="30" letter-spacing="3" fill="${closed ? '#7dd3fc' : '#ff9433'}">${escXml(botTag)}</text>
       <text x="${pad + 54}" y="1486" font-family="Roboto" font-weight="900" font-size="58" fill="#ffffff">${escXml(botTitle)}</text>
-      <text x="${pad + 54}" y="1568" font-family="Roboto" font-weight="400" font-size="34" fill="#cbd5e1">${escXml(botSub)}</text>
+      <text x="${pad + 54}" y="1568" font-family="Roboto" font-weight="400" font-size="${botSubFontSize}" fill="#cbd5e1">${escXml(botSubSafe)}</text>
 
       <!-- Upcoming Holiday Hours Strip -->
-      ${holidayLine ? `
+      ${holidayParts.length ? (holidayTwoLines ? `
+        <rect x="${pad}" y="1688" width="${W - pad * 2}" height="120" rx="36" fill="#ff7b00" fill-opacity="0.16" stroke="#ff7b00" stroke-opacity="0.45" stroke-width="2.5"/>
+        <text x="540" y="1738" text-anchor="middle" font-family="Roboto" font-weight="700" font-size="${holidayFontSize}" fill="#fed7aa">${escXml(holidayLine1)}</text>
+        <text x="540" y="1782" text-anchor="middle" font-family="Roboto" font-weight="700" font-size="${holidayFontSize}" fill="#fed7aa">${escXml(holidayLine2)}</text>
+      ` : `
         <rect x="${pad}" y="1700" width="${W - pad * 2}" height="96" rx="48" fill="#ff7b00" fill-opacity="0.16" stroke="#ff7b00" stroke-opacity="0.45" stroke-width="2.5"/>
-        <text x="540" y="1760" text-anchor="middle" font-family="Roboto" font-weight="700" font-size="27" fill="#fed7aa">${escXml(trunc(holidayLine, 58))}</text>
-      ` : ''}
+        <text x="540" y="1758" text-anchor="middle" font-family="Roboto" font-weight="700" font-size="${holidayFontSize}" fill="#fed7aa">${escXml(holidaySingle)}</text>
+      `) : ''}
     </svg>`;
 }
 
