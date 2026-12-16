@@ -294,6 +294,92 @@ function loadState() {
     }
 }
 const screenSlideTimers = {};
+const mp4DurationCache = new Map();
+
+// Fast, zero-dependency MP4 container duration reader (parses moov -> mvhd)
+function getMp4DurationSeconds(filename) {
+    if (!filename) return null;
+    if (mp4DurationCache.has(filename)) return mp4DurationCache.get(filename);
+    try {
+        const filePath = path.join(uploadsDir, path.basename(filename));
+        if (!fs.existsSync(filePath)) return null;
+        const fd = fs.openSync(filePath, 'r');
+        try {
+            const stat = fs.fstatSync(fd);
+            const fileSize = stat.size;
+            const hdr = Buffer.alloc(16);
+            let offset = 0;
+
+            const readBoxHeader = (pos) => {
+                if (pos + 8 > fileSize) return null;
+                const n = fs.readSync(fd, hdr, 0, Math.min(16, fileSize - pos), pos);
+                if (n < 8) return null;
+                let size = hdr.readUInt32BE(0);
+                const type = hdr.toString('ascii', 4, 8);
+                let headerLen = 8;
+                if (size === 1 && n >= 16) {
+                    size = Number(hdr.readBigUInt64BE(8));
+                    headerLen = 16;
+                } else if (size === 0) {
+                    size = fileSize - pos;
+                }
+                if (size < headerLen) return null;
+                return { type, size, headerLen, dataStart: pos + headerLen, end: Math.min(fileSize, pos + size) };
+            };
+
+            while (offset + 8 <= fileSize) {
+                const box = readBoxHeader(offset);
+                if (!box) break;
+                if (box.type === 'moov') {
+                    let subPos = box.dataStart;
+                    while (subPos + 8 <= box.end) {
+                        const sub = readBoxHeader(subPos);
+                        if (!sub) break;
+                        if (sub.type === 'mvhd') {
+                            const mvhdBuf = Buffer.alloc(Math.min(40, sub.end - sub.dataStart));
+                            fs.readSync(fd, mvhdBuf, 0, mvhdBuf.length, sub.dataStart);
+                            const version = mvhdBuf[0];
+                            let timescale = 0;
+                            let duration = 0;
+                            if (version === 0 && mvhdBuf.length >= 20) {
+                                timescale = mvhdBuf.readUInt32BE(12);
+                                duration = mvhdBuf.readUInt32BE(16);
+                            } else if (version === 1 && mvhdBuf.length >= 32) {
+                                timescale = mvhdBuf.readUInt32BE(20);
+                                duration = Number(mvhdBuf.readBigUInt64BE(24));
+                            }
+                            if (timescale > 0 && duration > 0) {
+                                const secs = duration / timescale;
+                                mp4DurationCache.set(filename, secs);
+                                return secs;
+                            }
+                            break;
+                        }
+                        subPos = sub.end;
+                    }
+                    break;
+                }
+                offset = box.end;
+            }
+        } finally {
+            fs.closeSync(fd);
+        }
+    } catch (e) {
+        console.warn('[MP4 DURATION] Could not parse duration for', filename, e.message);
+    }
+    mp4DurationCache.set(filename, null);
+    return null;
+}
+
+function hasLiveBrowserPlayer(sid) {
+    let found = false;
+    wss.clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN && client.screenId === sid && !client.isPreview) {
+            found = true;
+        }
+    });
+    return found;
+}
 
 function getWindhoekNowInfo() {
     const now = new Date();
@@ -388,11 +474,24 @@ function armScreenSlideTimer(sid) {
     const item = screen.playlist[screen.currentIndex];
     if (!item) return;
 
-    // Videos trigger NEXT via vidEl.onended
-    if (item.type === 'video') return;
-
-    const durationSec = Math.max(1, parseInt(item.duration) || 15);
-    console.log(`[SLIDE TIMER] Arming server timer for screen '${sid}' item '${item.name}' duration: ${durationSec}s`);
+    let durationSec = Math.max(1, parseInt(item.duration) || 15);
+    if (item.type === 'video') {
+        const customDur = parseInt(item.duration) || 0;
+        const mp4Sec = getMp4DurationSeconds(item.filename);
+        const liveWsPlayer = hasLiveBrowserPlayer(sid);
+        if (customDur > 0) {
+            // User explicitly set a video duration (loops cleanly until timer expires)
+            durationSec = customDur;
+        } else if (!liveWsPlayer) {
+            // HTTP-polling kiosk (e.g. Android 4.2.2) or headless screen: server MUST advance after video!
+            // Add a small 2s buffer for 5s poll sync so the TV completes a full play cleanly
+            durationSec = mp4Sec ? Math.max(8, Math.ceil(mp4Sec) + 2) : 24;
+        } else {
+            // Live browser player connected: player triggers NEXT via vidEl.onended; arm safety fallback timer
+            durationSec = mp4Sec ? Math.max(20, Math.ceil(mp4Sec) + 15) : 300;
+        }
+    }
+    console.log(`[SLIDE TIMER] Arming server timer for screen '${sid}' item '${item.name}' (${item.type}) duration: ${durationSec}s`);
     screenSlideTimers[sid] = setTimeout(() => {
         delete screenSlideTimers[sid];
         if (screen.isPlaying && !screen.isBlackout && screen.playlist.length > 0) {
@@ -1254,8 +1353,10 @@ wss.on('connection', (ws, req) => {
     const urlParams = new URL(req.url, 'http://localhost');
     const rawScreenId = urlParams.searchParams.get('screenId') || 'default';
     const screenId = rawScreenId.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+    const isPreviewClient = urlParams.searchParams.get('preview') === '1';
     
     ws.screenId = screenId;
+    ws.isPreview = isPreviewClient;
     ensureScreenExists(screenId);
     broadcastGlobalState();
 
@@ -1284,6 +1385,13 @@ wss.on('connection', (ws, req) => {
     ws.on('close', () => {
         console.log(`[WS] Connection closed for screenId: ${screenId}`);
         broadcastGlobalState();
+        // If the last live browser player disconnected while on a video slide, re-arm server fallback timer
+        if (screenId && screenId !== 'admin' && !ws.isPreview) {
+            const sc = state.screens[screenId];
+            if (sc && sc.isPlaying && !sc.isBlackout && sc.playlist && sc.playlist[sc.currentIndex] && sc.playlist[sc.currentIndex].type === 'video') {
+                armScreenSlideTimer(screenId);
+            }
+        }
     });
 
     ws.on('message', (messageString) => {
@@ -1402,8 +1510,13 @@ wss.on('connection', (ws, req) => {
                     break;
                 case 'UPDATE_DURATION':
                     const item = screen.playlist.find(p => p.id === data.id);
-                    if (item && item.type !== 'video') {
-                        item.duration = Math.max(1, parseInt(data.duration) || 10);
+                    if (item) {
+                        if (item.type === 'video') {
+                            const vDur = parseInt(data.duration);
+                            item.duration = (!isNaN(vDur) && vDur > 0) ? vDur : null;
+                        } else {
+                            item.duration = Math.max(1, parseInt(data.duration) || 10);
+                        }
                     }
                     saveState();
                     broadcastScreenState(sid);

@@ -1150,7 +1150,7 @@ function renderLiveTab(sc) {
             const isCur = realIdx === sc.currentIndex;
             return `${idx > 0 ? '<span class="loop-arrow">→</span>' : ''}
               <button class="loop-chip ${isCur ? 'active' : ''}" onclick="sendAction('SET_INDEX',{index:${realIdx}})">
-                ${idx + 1}. ${esc(it.name || it.type)} <span style="opacity:0.7;">(${it.type === 'video' ? 'video' : (it.duration || 15) + 's'})</span>
+                ${idx + 1}. ${esc(it.name || it.type)} <span style="opacity:0.7;">(${it.type === 'video' ? (parseInt(it.duration) > 0 ? 'video • ' + parseInt(it.duration) + 's' : 'video') : (it.duration || 15) + 's'})</span>
               </button>`;
           }).join('') + '<span class="loop-arrow">→ 🔁 Repeat</span>' : '<span style="font-size:12px;color:var(--muted);">No active slides yet — click <strong>➕ Add to Screen</strong></span>'}
         </div>
@@ -1418,7 +1418,12 @@ function renderPlaylistSlideCard(item, idx, sc, shape) {
           ${item.type !== 'video' ? `
             <select class="input" style="padding:5px 7px;font-size:12px;" onchange="sendAction('UPDATE_DURATION',{id:'${item.id}',duration:parseInt(this.value)})">
               ${[5,10,15,20,30,45,60].map(sec => `<option value="${sec}" ${(parseInt(item.duration)||15)===sec?'selected':''}>${sec}s</option>`).join('')}
-            </select>` : `<button class="btn btn-sm" onclick="sendAction('UPDATE_VIDEO_SOUND',{id:'${item.id}',sound:${item.muted?true:false}})">${item.muted ? '🔇 Muted' : '🔊 Sound'}</button>`}
+            </select>` : `
+            <select class="input" style="padding:5px 7px;font-size:12px;" title="How long the video shows before returning to the next slide" onchange="sendAction('UPDATE_DURATION',{id:'${item.id}',duration:parseInt(this.value)})">
+              <option value="0" ${!(parseInt(item.duration) > 0)?'selected':''}>Auto</option>
+              ${[12,15,20,24,30,45,60].map(sec => `<option value="${sec}" ${(parseInt(item.duration)||0)===sec?'selected':''}>${sec}s</option>`).join('')}
+            </select>
+            <button class="btn btn-sm" onclick="sendAction('UPDATE_VIDEO_SOUND',{id:'${item.id}',sound:${item.muted?true:false}})">${item.muted ? '🔇 Muted' : '🔊 Sound'}</button>`}
 
           ${shape === 'wide' && (item.type === 'image' || item.type === 'video') ? `
             <button class="btn btn-sm ${item.showSideInfo ? 'btn-orange' : ''}" title="Blend 2 Left Time & Temp Dock (Big LED only)" onclick="sendAction('TOGGLE_SIDE_INFO',{id:'${item.id}',showSideInfo:${!item.showSideInfo}})">🪟 ${item.showSideInfo ? 'Dock ON' : 'Dock'}</button>` : ''}

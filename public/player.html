@@ -882,7 +882,7 @@
             const diagScreen = document.getElementById('diagScreenId');
             if (diagScreen) diagScreen.innerText = screenId;
 
-            const wsUrl = `${proto}//${window.location.host}${prefixStr}/?screenId=${screenId}`;
+            const wsUrl = `${proto}//${window.location.host}${prefixStr}/?screenId=${screenId}${isPreview ? '&preview=1' : ''}`;
             
             console.log(`Connecting to WebSocket at: ${wsUrl}`);
             try {
@@ -1949,7 +1949,10 @@
                             const armSafetyTimer = (dur) => {
                                 clearTimeout(videoSafetyTimer);
                                 if (!isPreview) {
-                                    const safeSeconds = (dur && !isNaN(dur) && dur > 0) ? (dur + 10) : 300;
+                                    const explicitDur = parseInt(item.duration) || 0;
+                                    const safeSeconds = explicitDur > 0
+                                        ? (explicitDur + 12)
+                                        : ((dur && !isNaN(dur) && dur > 0) ? (dur + 10) : 300);
                                     videoSafetyTimer = setTimeout(() => {
                                         console.warn('[PLAYER] Video safety timeout. Skipping...');
                                         videoSafetyTimer = null;
@@ -1966,6 +1969,9 @@
                     }
                     applySideInfoLayout(item, vidEl, mediaUrl);
                     showSlideContainer(vidEl, 'block', hasItemChanged);
+
+                    // Loop seamlessly in preview mode or when an explicit server duration is set on the video
+                    vidEl.loop = isPreview || (parseInt(item.duration) > 0);
  
                     // Audio volume sync
                     vidEl.volume = state.volume;
