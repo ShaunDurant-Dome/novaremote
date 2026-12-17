@@ -1641,12 +1641,12 @@
                     const sliceStart = pageIdx * 12;
                     const visibleList = totalPages > 1 ? classes.slice(sliceStart, sliceStart + 12) : classes;
                     const gapPx = isDense ? 10 : (isMed ? 16 : 24);
-                    const padCss = isDense ? '13px 24px' : (isMed ? '20px 28px' : '28px 32px');
-                    const radiusPx = isDense ? 22 : 34;
-                    const timeFs = isDense ? 29 : (isMed ? 33 : 36);
-                    const timePad = isDense ? '9px 18px' : (isMed ? '12px 22px' : '16px 26px');
-                    const titleFs = isDense ? 31 : (isMed ? 36 : 40);
-                    const subFs = isDense ? 22 : (isMed ? 25 : 28);
+                    const padCss = isDense ? '10px 22px' : (isMed ? '20px 28px' : '28px 32px');
+                    const radiusPx = isDense ? 20 : 34;
+                    const timeFs = isDense ? 28 : (isMed ? 33 : 36);
+                    const timePad = isDense ? '10px 18px' : (isMed ? '12px 22px' : '16px 26px');
+                    const titleFs = isDense ? 30 : (isMed ? 36 : 40);
+                    const subFs = isDense ? 21 : (isMed ? 25 : 28);
 
                     bodyHtml = `<div style="display:flex;flex-direction:column;gap:${gapPx}px;flex:1;justify-content:center;margin:14px 0;overflow:hidden;">
                         ${visibleList.map((c, localIdx) => {
@@ -1656,9 +1656,9 @@
                             const hl = isNow || isNext;
                             return `<div style="display:flex;align-items:center;gap:${isDense ? 20 : 28}px;padding:${padCss};border-radius:${radiusPx}px;background:${hl ? 'rgba(255,123,0,0.18)' : 'rgba(255,255,255,0.055)'};border:${isDense ? 2 : 3}px solid ${hl ? '#ff7b00' : 'rgba(255,255,255,0.11)'};box-shadow:${hl ? '0 0 28px rgba(255,123,0,0.26)' : 'none'};">
                                 <div style="background:${hl ? '#ff7b00' : '#1e40af'};color:#ffffff;font-size:${timeFs}px;font-weight:900;padding:${timePad};border-radius:${isDense ? 16 : 24}px;flex-shrink:0;">${gymEscapeHtml(c.time)}</div>
-                                <div style="flex:1;min-width:0;${isDense ? 'display:flex;align-items:baseline;justify-content:space-between;gap:16px;' : ''}">
-                                    <div style="font-size:${titleFs}px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gymEscapeHtml(c.name)}</div>
-                                    <div style="font-size:${subFs}px;color:#cbd5e1;${isDense ? 'white-space:nowrap;flex-shrink:0;' : 'margin-top:4px;'}">${gymEscapeHtml(c.studio)}${c.duration ? ' &bull; ' + gymEscapeHtml(c.duration) : ''}</div>
+                                <div style="flex:1;min-width:0;">
+                                    <div style="font-size:${titleFs}px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gymEscapeHtml(c.name)}</div>
+                                    <div style="font-size:${subFs}px;color:#cbd5e1;margin-top:${isDense ? 2 : 4}px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gymEscapeHtml(c.studio)}${c.duration ? ' &bull; ' + gymEscapeHtml(c.duration) : ''}</div>
                                 </div>
                                 ${isNow ? `<span style="background:#ff7b00;color:#fff;font-size:${isDense ? 22 : 28}px;font-weight:900;padding:${isDense ? '7px 16px' : '12px 24px'};border-radius:999px;flex-shrink:0;">NOW</span>` : ''}
                                 ${isNext ? `<span style="background:rgba(255,123,0,0.22);border:2px solid #ff7b00;color:#fed7aa;font-size:${isDense ? 21 : 26}px;font-weight:900;padding:${isDense ? '6px 15px' : '10px 22px'};border-radius:999px;flex-shrink:0;">NEXT</span>` : ''}
