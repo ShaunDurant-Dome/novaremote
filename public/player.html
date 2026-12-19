@@ -1520,13 +1520,20 @@
 
             const classes = (classesByDay[dayKey] || []).slice();
             const nowM = gymTimeToMins(timeStr);
+            const hrsMatch = String(todayInfo.hours || '').match(/(\d{1,2}):(\d{2})\s*[\-–—to]+\s*(\d{1,2}):(\d{2})/);
+            const openM = hrsMatch ? (parseInt(hrsMatch[1], 10) * 60 + parseInt(hrsMatch[2], 10)) : 0;
+            const closeM = hrsMatch ? (parseInt(hrsMatch[3], 10) * 60 + parseInt(hrsMatch[4], 10)) : 1440;
+            const afterClose = todayInfo.type !== 'closed' && !!hrsMatch && nowM >= closeM;
+            const beforeOpen = todayInfo.type !== 'closed' && !!hrsMatch && nowM < openM;
             let activeIdx = -1, nextIdx = -1;
-            classes.forEach((c, idx) => {
-                const st = gymTimeToMins(c.time);
-                const dur = parseInt(c.duration, 10) || 45;
-                if (nowM >= st && nowM < st + dur) activeIdx = idx;
-                else if (nowM < st && nextIdx === -1) nextIdx = idx;
-            });
+            if (!afterClose) {
+                classes.forEach((c, idx) => {
+                    const st = gymTimeToMins(c.time);
+                    const dur = parseInt(c.duration, 10) || 45;
+                    if (nowM >= st && nowM < st + dur) activeIdx = idx;
+                    else if (nowM < st && nextIdx === -1) nextIdx = idx;
+                });
+            }
 
             const logoUrl = `${prefixStr}/logo_gym_white.png`;
             el.className = '';
@@ -1547,6 +1554,13 @@
                             <div style="font-size:48px;font-weight:900;margin-top:14px;">${gymEscapeHtml(todayInfo.label || 'Public Holiday')}</div>
                             <div style="font-size:32px;color:#cbd5e1;margin-top:8px;">Reopens <strong>${gymEscapeHtml(nextOpen.label)}</strong> &bull; ${gymEscapeHtml(nextOpen.hours)}</div>
                         </div>`;
+                } else if (afterClose) {
+                    bottomCard = `
+                        <div style="background:rgba(15,35,68,0.9);border:2px solid rgba(56,189,248,0.4);border-left:14px solid #38bdf8;border-radius:36px;padding:34px 40px;">
+                            <div style="font-size:28px;font-weight:900;letter-spacing:3px;color:#7dd3fc;">GYM CLOSED FOR TODAY &bull; ${gymEscapeHtml(todayInfo.hours)}</div>
+                            <div style="font-size:48px;font-weight:900;margin-top:12px;">REOPENS ${gymEscapeHtml(nextOpen.label.toUpperCase())}</div>
+                            <div style="font-size:32px;color:#cbd5e1;margin-top:8px;">Next Open Hours: <strong>${gymEscapeHtml(nextOpen.hours)}</strong></div>
+                        </div>`;
                 } else if (feat) {
                     const tag = activeIdx !== -1 ? `IN PROGRESS NOW &bull; ${gymEscapeHtml(feat.time)}` : `UP NEXT &bull; ${gymEscapeHtml(feat.time)}`;
                     bottomCard = `
@@ -1558,8 +1572,8 @@
                 } else {
                     bottomCard = `
                         <div style="background:rgba(15,35,68,0.9);border:2px solid rgba(255,123,0,0.38);border-left:14px solid #ff7b00;border-radius:36px;padding:34px 40px;">
-                            <div style="font-size:28px;font-weight:900;letter-spacing:3px;color:#ff9433;">OPEN TODAY &bull; ${gymEscapeHtml(todayInfo.hours)}</div>
-                            <div style="font-size:46px;font-weight:900;margin-top:10px;">ALL TRAINING ZONES OPEN</div>
+                            <div style="font-size:28px;font-weight:900;letter-spacing:3px;color:#ff9433;">${beforeOpen ? 'OPENING SOON' : 'OPEN TODAY'} &bull; ${gymEscapeHtml(todayInfo.hours)}</div>
+                            <div style="font-size:46px;font-weight:900;margin-top:10px;">${beforeOpen ? 'GYM OPENS SHORTLY' : 'ALL TRAINING ZONES OPEN'}</div>
                             <div style="font-size:32px;color:#cbd5e1;margin-top:8px;">2nd Floor Gym Reception</div>
                         </div>`;
                 }
@@ -1596,21 +1610,27 @@
                 return;
             }
 
-            // 2. TODAY'S CLASS SCHEDULE (COMPACT CLASSY CLOSED VIEW)
+            // 2. TODAY'S CLASS SCHEDULE (AUTO-SWITCHES TO NEXT OPEN DAY / CLOSED VIEW AFTER CLOSING TIME!)
             if (slideType === 'gym_schedule') {
                 el.classList.add('gym-bg-clean');
+                const isHolClosed = todayInfo.type === 'closed';
+                const nextDayClasses = afterClose ? (classesByDay[nextOpen.dayKey] || []).slice() : classes;
+                const showClosedCards = isHolClosed || (afterClose && nextDayClasses.length === 0);
+                const dispClasses = afterClose ? nextDayClasses : classes;
+                const effActiveIdx = afterClose ? -1 : activeIdx;
+                const effNextIdx = afterClose ? -1 : nextIdx;
                 let bodyHtml = '';
-                if (todayInfo.type === 'closed') {
+                if (showClosedCards) {
                     const nextClasses = (classesByDay[nextOpen.dayKey] || []).slice(0, 2);
                     bodyHtml = `
                         <div style="display:flex;flex-direction:column;gap:30px;flex:1;justify-content:center;margin:24px 0;">
-                            <div style="background:linear-gradient(135deg,rgba(30,58,108,0.92),rgba(18,36,68,0.92));border:2px solid rgba(248,113,113,0.48);border-left:14px solid #f87171;border-radius:36px;padding:38px 42px;">
+                            <div style="background:linear-gradient(135deg,rgba(30,58,108,0.92),rgba(18,36,68,0.92));border:2px solid ${isHolClosed ? 'rgba(248,113,113,0.48)' : 'rgba(56,189,248,0.48)'};border-left:14px solid ${isHolClosed ? '#f87171' : '#38bdf8'};border-radius:36px;padding:38px 42px;">
                                 <div style="display:flex;align-items:center;justify-content:space-between;">
-                                    <span style="font-size:28px;font-weight:900;letter-spacing:3px;color:#fca5a5;">GYM CLOSED TODAY</span>
+                                    <span style="font-size:28px;font-weight:900;letter-spacing:3px;color:${isHolClosed ? '#fca5a5' : '#7dd3fc'};">${isHolClosed ? 'GYM CLOSED TODAY' : 'GYM CLOSED FOR TODAY'}</span>
                                     <span style="font-size:28px;color:#cbd5e1;font-weight:700;">${dt.getDate()} ${MONTH_SHORT[dt.getMonth()]}</span>
                                 </div>
-                                <div style="font-size:54px;font-weight:900;margin-top:14px;">${gymEscapeHtml(todayInfo.label || 'Public Holiday')}</div>
-                                <div style="font-size:32px;color:#cbd5e1;margin-top:12px;">No group classes today &bull; Wishing you a wonderful holiday!</div>
+                                <div style="font-size:52px;font-weight:900;margin-top:14px;">${gymEscapeHtml(isHolClosed ? (todayInfo.label || 'Public Holiday') : ("Today's Hours: " + todayInfo.hours))}</div>
+                                <div style="font-size:32px;color:#cbd5e1;margin-top:12px;">${isHolClosed ? 'No group classes today &bull; Wishing you a wonderful holiday!' : 'Thank you for training with us today!'}</div>
                             </div>
                             <div style="background:rgba(56,189,248,0.14);border:2px solid rgba(56,189,248,0.4);border-radius:36px;padding:36px 42px;display:flex;align-items:center;justify-content:space-between;gap:20px;">
                                 <div>
@@ -1630,16 +1650,16 @@
                                 ${nextClasses.length ? `<div style="margin-top:22px;font-size:29px;color:#cbd5e1;">Next class: <strong>${gymEscapeHtml(nextClasses[0].time)} ${gymEscapeHtml(nextClasses[0].name)}</strong> (${nextOpen.dayKey})</div>` : ''}
                             </div>
                         </div>`;
-                } else if (classes.length === 0) {
+                } else if (dispClasses.length === 0) {
                     bodyHtml = `<div style="flex:1;display:flex;align-items:center;justify-content:center;color:#93c5fd;font-size:38px;text-align:center;">No group classes scheduled today.</div>`;
                 } else {
-                    const cnt = classes.length;
+                    const cnt = dispClasses.length;
                     const isDense = cnt >= 10;
                     const isMed = cnt >= 7 && cnt < 10;
                     const totalPages = cnt > 14 ? Math.ceil(cnt / 12) : 1;
                     const pageIdx = totalPages > 1 ? (Math.floor(Date.now() / 8000) % totalPages) : 0;
                     const sliceStart = pageIdx * 12;
-                    const visibleList = totalPages > 1 ? classes.slice(sliceStart, sliceStart + 12) : classes;
+                    const visibleList = totalPages > 1 ? dispClasses.slice(sliceStart, sliceStart + 12) : dispClasses;
                     const gapPx = isDense ? 10 : (isMed ? 16 : 24);
                     const padCss = isDense ? '10px 22px' : (isMed ? '20px 28px' : '28px 32px');
                     const radiusPx = isDense ? 20 : 34;
@@ -1651,8 +1671,8 @@
                     bodyHtml = `<div style="display:flex;flex-direction:column;gap:${gapPx}px;flex:1;justify-content:center;margin:14px 0;overflow:hidden;">
                         ${visibleList.map((c, localIdx) => {
                             const idx = sliceStart + localIdx;
-                            const isNow = idx === activeIdx;
-                            const isNext = activeIdx === -1 && idx === nextIdx;
+                            const isNow = idx === effActiveIdx;
+                            const isNext = effActiveIdx === -1 && idx === effNextIdx;
                             const hl = isNow || isNext;
                             return `<div style="display:flex;align-items:center;gap:${isDense ? 20 : 28}px;padding:${padCss};border-radius:${radiusPx}px;background:${hl ? 'rgba(255,123,0,0.18)' : 'rgba(255,255,255,0.055)'};border:${isDense ? 2 : 3}px solid ${hl ? '#ff7b00' : 'rgba(255,255,255,0.11)'};box-shadow:${hl ? '0 0 28px rgba(255,123,0,0.26)' : 'none'};">
                                 <div style="background:${hl ? '#ff7b00' : '#1e40af'};color:#ffffff;font-size:${timeFs}px;font-weight:900;padding:${timePad};border-radius:${isDense ? 16 : 24}px;flex-shrink:0;">${gymEscapeHtml(c.time)}</div>
@@ -1666,8 +1686,9 @@
                         }).join('')}
                     </div>`;
                 }
-                const pageTag = classes.length > 14 ? ` <span style="font-size:32px;color:#7dd3fc;">(${(Math.floor(Date.now() / 8000) % Math.ceil(classes.length / 12)) + 1}/${Math.ceil(classes.length / 12)})</span>` : '';
-                const denseHead = classes.length >= 10 && todayInfo.type !== 'closed';
+                const pageTag = dispClasses.length > 14 ? ` <span style="font-size:32px;color:#7dd3fc;">(${(Math.floor(Date.now() / 8000) % Math.ceil(dispClasses.length / 12)) + 1}/${Math.ceil(dispClasses.length / 12)})</span>` : '';
+                const denseHead = dispClasses.length >= 10 && !showClosedCards;
+                const schedHeading = (afterClose && !showClosedCards) ? `UPCOMING: ${gymEscapeHtml(nextOpen.label.toUpperCase())}` : `TODAY'S CLASS SCHEDULE`;
                 el.innerHTML = `
                     <div style="height:100%;padding:${denseHead ? '34px 44px 32px' : '50px 48px 44px'};display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
                         <div>
@@ -1678,7 +1699,7 @@
                                     <div style="font-size:${denseHead ? 24 : 28}px;color:#7dd3fc;font-weight:800;margin-top:6px;">${DAY_NAMES[dt.getDay()].toUpperCase()}, ${dt.getDate()} ${MONTH_SHORT[dt.getMonth()].toUpperCase()}</div>
                                 </div>
                             </div>
-                            <div style="font-size:${denseHead ? 48 : 58}px;font-weight:900;letter-spacing:1px;margin-top:${denseHead ? 18 : 30}px;">TODAY'S CLASS SCHEDULE${pageTag}</div>
+                            <div style="font-size:${denseHead ? 46 : 54}px;font-weight:900;letter-spacing:1px;margin-top:${denseHead ? 18 : 30}px;">${schedHeading}${pageTag}</div>
                             <div style="height:${denseHead ? 7 : 9}px;background:linear-gradient(90deg,#ff7b00,#38bdf8,rgba(56,189,248,0.08));border-radius:10px;margin-top:${denseHead ? 12 : 20}px;"></div>
                         </div>
                         ${bodyHtml}
@@ -1696,7 +1717,8 @@
                 const pillars = Array.isArray(sp.pillars) && sp.pillars.length ? sp.pillars : [{ title: 'STRENGTH', sub: 'Free Weights & Racks' }, { title: 'CARDIO', sub: 'Spinning & Endurance' }, { title: 'RECOVERY', sub: 'Mobility & Stretch' }];
                 const statusText = todayInfo.type === 'closed'
                     ? `CLOSED TODAY &bull; ${gymEscapeHtml((todayInfo.label || 'HOLIDAY').toUpperCase())}`
-                    : (todayInfo.type === 'special' ? `SPECIAL HOURS ${gymEscapeHtml(todayInfo.hours)}` : `OPEN TODAY ${gymEscapeHtml(todayInfo.hours)}`);
+                    : (afterClose ? `CLOSED NOW &bull; REOPENS ${gymEscapeHtml(nextOpen.label.toUpperCase())}`
+                    : (todayInfo.type === 'special' ? `SPECIAL HOURS ${gymEscapeHtml(todayInfo.hours)}` : `OPEN TODAY ${gymEscapeHtml(todayInfo.hours)}`));
 
                 el.innerHTML = `
                     <div class="gym-beam-blue" style="left:28px;top:22%;transform:rotate(-20deg);"></div>
@@ -1806,9 +1828,10 @@
             }
             const hoursSub = todayInfo.type === 'closed'
                 ? `<span style="color:#fca5a5;font-weight:900;">Closed Today</span> (${gymEscapeHtml(todayInfo.label || 'Holiday')})`
+                : (afterClose ? `<span style="color:#fca5a5;font-weight:900;">Closed Now</span> &bull; Next: ${gymEscapeHtml(nextOpen.label)}`
                 : (todayInfo.type === 'special'
                     ? `<span style="color:#fed7aa;font-weight:900;">Today: ${gymEscapeHtml(todayInfo.hours)}</span>`
-                    : `Today: ${gymEscapeHtml(todayInfo.hours)}`);
+                    : `Today: ${gymEscapeHtml(todayInfo.hours)}`));
 
             el.innerHTML = `
                 <div style="height:100%;padding:44px 46px 40px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
