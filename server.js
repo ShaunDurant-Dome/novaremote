@@ -569,21 +569,93 @@ function ensureScreenExists(screenId) {
     }
 }
 
-// Broadcast helper
-function broadcastGlobalState() {
-    const activeScreenIds = [];
+// Live Device Presence Tracker (tracks BOTH real non-preview WebSocket TVs AND HTTP-polling Android 4.2.2 TVs!)
+const kioskPresenceByScreen = {}; // { [screenId]: { lastSeen, version, localIp, ua } }
+const KIOSK_ONLINE_TTL_MS = 25000;
+let lastPresenceSignature = '';
+
+function recordKioskHeartbeat(req, ua, vMatch) {
+    if (!ua || !ua.includes('NovaRemoteLegacyKiosk')) return;
+    const now = Date.now();
+    const version = vMatch ? `v${vMatch[1]}.${vMatch[2]}` : 'v1.x';
+    const rawSid = String(req.query.screenId || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+    const localIp = String(req.query.ip || '').trim();
+
+    let targetSid = rawSid;
+    if (!targetSid && state && state.screens) {
+        // Smart version attribution for already-mounted v1.8 / v2.2 Android 4.2.2 TVs (zero APK reinstall needed!)
+        const verNum = vMatch ? (parseInt(vMatch[1], 10) * 100 + parseInt(vMatch[2], 10)) : 0;
+        if (verNum >= 200 && state.screens['second']) {
+            targetSid = 'second';
+        } else if (verNum >= 108 && verNum < 200 && state.screens['fourthfloor']) {
+            targetSid = 'fourthfloor';
+        } else if (state.screens['second']) {
+            targetSid = 'second';
+        }
+    }
+    if (!targetSid) return;
+
+    const prev = kioskPresenceByScreen[targetSid];
+    const wasOffline = !prev || (now - prev.lastSeen > KIOSK_ONLINE_TTL_MS);
+    kioskPresenceByScreen[targetSid] = { lastSeen: now, version, localIp };
+    if (wasOffline) {
+        broadcastGlobalState();
+    }
+}
+
+function buildDeviceStatusMap() {
+    const now = Date.now();
+    const status = {};
+    const screenIds = Object.keys((state && state.screens) || {}).filter(s => s !== 'admin');
+    for (const sid of screenIds) {
+        status[sid] = { online: false, mode: 'none', lastSeen: 0, count: 0, version: '', localIp: '' };
+    }
+
+    // 1. Count real live WebSocket players (EXCLUDING Dashboard preview iframes!)
     wss.clients.forEach(client => {
-        if (client.readyState === WebSocket.OPEN && client.screenId && client.screenId !== 'admin') {
-            activeScreenIds.push(client.screenId);
+        if (client.readyState === WebSocket.OPEN && client.screenId && client.screenId !== 'admin' && !client.isPreview) {
+            const sid = client.screenId;
+            if (!status[sid]) status[sid] = { online: false, mode: 'none', lastSeen: 0, count: 0, version: '', localIp: '' };
+            status[sid].online = true;
+            status[sid].mode = 'ws';
+            status[sid].lastSeen = now;
+            status[sid].count += 1;
         }
     });
-    // Remove duplicates (in case multiple browser tabs/TVs run the same screenId)
-    const uniqueActiveScreens = [...new Set(activeScreenIds)];
+
+    // 2. Count HTTP-polling Android 4.2.2 Kiosk TVs seen within the last 25 seconds
+    for (const [sid, info] of Object.entries(kioskPresenceByScreen)) {
+        if (!status[sid]) status[sid] = { online: false, mode: 'none', lastSeen: 0, count: 0, version: '', localIp: '' };
+        const ageMs = now - info.lastSeen;
+        if (ageMs <= KIOSK_ONLINE_TTL_MS) {
+            status[sid].online = true;
+            status[sid].mode = status[sid].mode === 'ws' ? 'ws+kiosk' : 'kiosk';
+            status[sid].lastSeen = info.lastSeen;
+            status[sid].version = info.version || '';
+            status[sid].localIp = info.localIp || '';
+            status[sid].count += 1;
+        } else if (!status[sid].online && info.lastSeen > status[sid].lastSeen) {
+            status[sid].lastSeen = info.lastSeen;
+            status[sid].version = info.version || '';
+            status[sid].localIp = info.localIp || '';
+        }
+    }
+    return status;
+}
+
+// Broadcast helper
+function broadcastGlobalState() {
+    const deviceStatus = buildDeviceStatusMap();
+    const uniqueActiveScreens = Object.entries(deviceStatus)
+        .filter(([, info]) => info.online)
+        .map(([sid]) => sid);
+    lastPresenceSignature = uniqueActiveScreens.slice().sort().join(',');
 
     const adminMessage = JSON.stringify({ 
         type: 'GLOBAL_STATE_UPDATE', 
         state,
-        activeScreens: uniqueActiveScreens
+        activeScreens: uniqueActiveScreens,
+        deviceStatus
     });
     wss.clients.forEach(client => {
         if (client.readyState === WebSocket.OPEN) {
@@ -593,6 +665,15 @@ function broadcastGlobalState() {
         }
     });
 }
+
+// Watchdog every 10s: notify open Dashboards automatically when an Android TV goes offline (>25s silent)
+setInterval(() => {
+    const ds = buildDeviceStatusMap();
+    const sig = Object.entries(ds).filter(([, info]) => info.online).map(([sid]) => sid).sort().join(',');
+    if (sig !== lastPresenceSignature) {
+        broadcastGlobalState();
+    }
+}, 10000);
 
 function broadcastScreenState(screenId) {
     ensureScreenExists(screenId);
@@ -797,9 +878,14 @@ setInterval(refreshDomeManagementTemps, 2 * 60 * 1000);
 refreshDomeManagementTemps();
 
 // REST Endpoints
+app.get('/api/devices', (req, res) => {
+    res.json({ now: Date.now(), deviceStatus: buildDeviceStatusMap() });
+});
+
 app.get('/api/state', (req, res) => {
     const ua = String(req.headers['user-agent'] || '');
     const vMatch = ua.match(/NovaRemoteLegacyKiosk\/(\d+)\.(\d+)/);
+    recordKioskHeartbeat(req, ua, vMatch);
     const verNum = vMatch ? (parseInt(vMatch[1], 10) * 100 + parseInt(vMatch[2], 10)) : 0;
     const isLegacyKioskV13 = ua.includes('NovaRemoteLegacyKiosk') && verNum < 105 && !ua.includes('v1.5') && !ua.includes('v1.6') && !ua.includes('v1.7') && !ua.includes('v1.8');
     const needsLegacyVideoFallback = ua.includes('NovaRemoteLegacyKiosk') && verNum < 106 && !ua.includes('v1.6') && !ua.includes('v1.7') && !ua.includes('v1.8');
